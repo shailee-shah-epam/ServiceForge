@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "hooks": {
+    "userPromptTransformed": [
+      {
+        "type": "command",
+        "bash": "python3 .github/tools/memory_pipeline/hooks/jit_inject_hook.py",
+        "powershell": "python .github/tools/memory_pipeline/hooks/jit_inject_hook.py",
+        "timeoutSec": 10
+      }
+    ],
+    "agentStop": [
+      {
+        "type": "command",
+        "bash": "python3 .github/tools/memory_pipeline/hooks/post_turn_hook.py",
+        "powershell": "python .github/tools/memory_pipeline/hooks/post_turn_hook.py",
+        "env": { "SF_MEMORY_REPO_ONLY": "1" },
+        "timeoutSec": 10
+      }
+    ]
+  }
+}
