@@ -1,4 +1,5 @@
 import argparse
+import hashlib
 import json
 import os
 import re
@@ -79,6 +80,30 @@ class Tracker:
         return (self._gate_decision(feature_id, gate) == "APPROVED"
                 and len(self._gate_rows(feature_id, gate)) > item["gateBaselines"].get(gate, 0))
 
+    def _publication_snapshot(self, item, feature_id):
+        snapshot_path = f"pipeline/state/feature-{feature_id}-hg5-publication.json"
+        if not self._file_exists(snapshot_path):
+            raise ValueError("Publication snapshot is missing")
+        snapshot = json.loads((self.root / snapshot_path).read_text(encoding="utf-8"))
+        draft = f"pipeline/pr/feature-{feature_id}-pr.md"
+        if (str(snapshot.get("feature")) != str(feature_id) or snapshot.get("draft_path") != draft
+                or not self._file_exists(draft)
+                or hashlib.sha256((self.root / draft).read_bytes()).hexdigest() != str(snapshot.get("draft_sha256", "")).lower()
+                or snapshot.get("tracker_hg5_baseline", {}).get("HG-5") != item["gateBaselines"].get("HG-5")
+                or not re.fullmatch(r"[^/\s]+/[^/\s]+", str(snapshot.get("repository", "")))
+                or not re.fullmatch(r"(?:[0-9a-fA-F]{40}|[0-9a-fA-F]{64})", str(snapshot.get("prepared_sha", "")))
+                or not snapshot.get("title") or not snapshot.get("base") or not snapshot.get("head")
+                or not isinstance(snapshot.get("reviewers"), list)
+                or (item.get("branch") and snapshot.get("head") != item["branch"])):
+            raise ValueError("Publication snapshot does not match the approved draft, branch, or baseline")
+        try:
+            timestamp = datetime.fromisoformat(snapshot["utc"].replace("Z", "+00:00"))
+            if timestamp.utcoffset() is None or timestamp > datetime.now(timezone.utc):
+                raise ValueError
+        except (KeyError, AttributeError, TypeError, ValueError):
+            raise ValueError("Publication snapshot timestamp is invalid") from None
+        return snapshot, timestamp
+
     def record_approval(self, feature_id, gate, status, note=""):
         feature_id = str(feature_id)
         if not re.fullmatch(r"[1-9]\d*", feature_id):
@@ -87,12 +112,17 @@ class Tracker:
             raise ValueError("Gate must be HG-1 through HG-6")
         if status not in ("APPROVED", "REJECTED"):
             raise ValueError("Status must be APPROVED or REJECTED")
-        self._feature(self._load(), feature_id)
+        item = self._feature(self._load(), feature_id)
+        if gate == "HG-5" and status == "APPROVED":
+            if item["phases"][7]["status"] != "awaiting_approval":
+                raise ValueError("Phase 8 must have a ready draft before HG-5 approval")
+            self._assert_prerequisites(item, feature_id, 7)
+            self._publication_snapshot(item, feature_id)
 
         file_path = self.root / f"pipeline/approvals/feature-{feature_id}-approvals.md"
         file_path.parent.mkdir(parents=True, exist_ok=True)
         existing = file_path.read_text(encoding="utf-8") if file_path.exists() else ""
-        timestamp = datetime.now(timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z")
+        timestamp = datetime.now(timezone.utc).isoformat(timespec="microseconds").replace("+00:00", "Z")
         safe_note = str(note).replace("|", "\\|").replace("\r", " ").replace("\n", " ").strip()
         row = f"| {gate} | {status} | {timestamp} | {safe_note} |\n"
         with file_path.open("a", encoding="utf-8", newline="") as approvals:
@@ -160,8 +190,9 @@ class Tracker:
     @staticmethod
     def _reset_from(item, index):
         for current in range(index, len(NAMES)):
+            artifacts = item["phases"][current]["artifacts"] if current in (4, 5) and index >= 4 else []
             item["phases"][current].update(
-                status="ready" if current == index else "pending", verdict=None, artifacts=[]
+                status="ready" if current == index else "pending", verdict=None, artifacts=artifacts
             )
 
     def init(self, feature_id, spec, jira="", branch=""):
@@ -176,6 +207,7 @@ class Tracker:
         state["features"][feature_id] = {
             "spec": spec, "jira": jira, "branch": branch, "designRetries": 0,
             "reviewRetries": 0, "gateBaselines": {},
+            "bugfix": {"status": "pending", "verdict": None, "artifacts": []},
             "phases": [{"name": name, "status": "ready" if index == 0 else "pending",
                         "verdict": None, "artifacts": []} for index, name in enumerate(NAMES)],
         }
@@ -195,7 +227,7 @@ class Tracker:
         self._assert_prerequisites(item, feature_id, index)
         phase.update(status="in_progress", verdict=None)
         self._save(state)
-        return self._memory("start", feature_id, number, query or item["spec"])
+        return self._memory("start", feature_id, number, query)
 
     def finish(self, feature_id, number, verdict, *extras):
         state = self._load()
@@ -208,10 +240,13 @@ class Tracker:
         if verdict not in VERDICTS[index]:
             raise ValueError(f"Invalid verdict {verdict}")
         if verdict == SUCCESS[index]:
-            phase["artifacts"] = self._required(item, feature_id, index, extras)
+            required = self._required(item, feature_id, index, extras)
+            phase["artifacts"] = list(dict.fromkeys(
+                [*phase["artifacts"], *required] if index in (4, 5) else required
+            ))
             if index == 5:
                 phase["artifacts"].extend(item.get("verificationBugfixReports", []))
-            phase["status"] = "completed"
+            phase["status"] = "awaiting_approval" if index == 7 else "completed"
             gate = {0: "HG-1", 3: "HG-3", 7: "HG-5"}.get(index)
             if gate:
                 item["gateBaselines"][gate] = len(self._gate_rows(feature_id, gate))
@@ -224,8 +259,10 @@ class Tracker:
                 report = f"pipeline/verification/feature-{feature_id}-verification.md"
                 if not self._file_exists(report):
                     raise ValueError(f"Missing artifacts: {report}")
-                phase["artifacts"] = [report]
+                phase["artifacts"] = list(dict.fromkeys([*phase["artifacts"], report]))
                 item["verificationBugfixPending"] = True
+                previous = item.get("bugfix", {})
+                item["bugfix"] = {"status": "ready", "verdict": None, "artifacts": previous.get("artifacts", [])}
             phase["status"] = "failed"
             if index == 2 and verdict in ("REFINE", "NEEDS-HUMAN"):
                 item["gateBaselines"]["HG-2"] = len(self._gate_rows(feature_id, "HG-2"))
@@ -235,6 +272,68 @@ class Tracker:
         phase["verdict"] = verdict
         self._save(state)
         return self._memory("finish", feature_id, number, verdict)
+
+    def start_bugfix(self, feature_id):
+        state = self._load()
+        item = self._feature(state, feature_id)
+        verification = item["phases"][5]
+        if verification["status"] != "failed" or verification["verdict"] != "FAIL" or not item.get("verificationBugfixPending"):
+            raise ValueError("Bugfix requires a pending verification failure")
+        bugfix = item.setdefault("bugfix", {"status": "ready", "verdict": None, "artifacts": []})
+        if bugfix["status"] not in ("ready", "in_progress", "failed"):
+            raise ValueError("Bugfix is not ready to start")
+        bugfix.update(status="in_progress", verdict=None)
+        self._save(state)
+
+    def ensure_bugfix(self, feature_id):
+        state = self._load()
+        item = self._feature(state, feature_id)
+        status = "ready" if item.get("verificationBugfixPending") else "pending"
+        item.setdefault("bugfix", {"status": status, "verdict": None, "artifacts": []})
+        self._save(state)
+
+    def finish_bugfix(self, feature_id, verdict, *extras):
+        state = self._load()
+        item = self._feature(state, feature_id)
+        bugfix = item.get("bugfix", {})
+        if bugfix.get("status") != "in_progress" or not item.get("verificationBugfixPending"):
+            raise ValueError("Bugfix must be in progress")
+        if verdict not in ("READY", "BLOCKED"):
+            raise ValueError("Invalid bugfix verdict")
+        report = f"pipeline/bugs_finding/feature-{feature_id}-bug-finding.md"
+        if verdict == "READY":
+            if not extras:
+                raise ValueError("Provide the fixed code and regression test files")
+            artifacts = [report, *extras]
+            missing = [name for name in artifacts if not self._file_exists(name)]
+            if missing:
+                raise ValueError(f"Missing artifacts: {', '.join(missing)}")
+            bugfix["artifacts"] = list(dict.fromkeys([*bugfix.get("artifacts", []), *artifacts]))
+        bugfix.update(status="completed" if verdict == "READY" else "failed", verdict=verdict)
+        self._save(state)
+
+    def publish(self, feature_id, url):
+        state = self._load()
+        item = self._feature(state, feature_id)
+        phase = item["phases"][7]
+        self._assert_prerequisites(item, feature_id, 7)
+        if phase["status"] != "awaiting_approval" or phase["verdict"] != "READY":
+            raise ValueError("Phase 8 must have a ready draft")
+        if not self._approved(item, feature_id, "HG-5"):
+            raise ValueError("HG-5 requires a new approved last recorded row")
+        snapshot, timestamp = self._publication_snapshot(item, feature_id)
+        try:
+            approved_at = datetime.fromisoformat(self._gate_rows(feature_id, "HG-5")[-1][3].replace("Z", "+00:00"))
+            if approved_at.utcoffset() is None or timestamp > approved_at:
+                raise ValueError
+        except (IndexError, TypeError, ValueError):
+            raise ValueError("HG-5 approval timestamp must follow the publication snapshot") from None
+        repository = snapshot.get("repository", "")
+        if not re.fullmatch(r"https://github\.com/" + re.escape(repository) + r"/pull/[1-9]\d*/?", url):
+            raise ValueError("Provide the confirmed GitHub PR URL for the snapshot repository")
+        phase.update(status="completed", publicationUrl=url)
+        self._save(state)
+        return self._memory("complete", feature_id, 8)
 
     def rework(self, feature_id):
         state = self._load()
@@ -253,10 +352,12 @@ class Tracker:
         elif verification["status"] == "failed" and verification["verdict"] == "FAIL":
             if not item.get("verificationBugfixPending"):
                 raise ValueError("Verification FAIL is not awaiting bugfix recovery")
+            if item.get("bugfix", {}).get("status") != "completed":
+                raise ValueError("Bugfix must be completed before verification rework")
             report = f"pipeline/bugs_finding/feature-{feature_id}-bug-finding.md"
             if not self._file_exists(report):
                 raise ValueError(f"Missing artifacts: {report}")
-            verification.update(status="ready", verdict=None, artifacts=[])
+            verification.update(status="ready", verdict=None)
             bugfix_reports = item.setdefault("verificationBugfixReports", [])
             if report not in bugfix_reports:
                 bugfix_reports.append(report)
@@ -308,9 +409,12 @@ class Tracker:
         except ValueError as error:
             return f"BLOCKED: {error}"
         if index == len(NAMES):
-            return ("All phases completed; HG-5 approved" if self._approved(item, feature_id, "HG-5")
-                    else "All artifacts completed; awaiting HG-5 approval")
+            return ("All phases completed; PR published" if item["phases"][7].get("publicationUrl")
+                else "BLOCKED: legacy Phase 8 completion has no recorded PR URL; verify publication")
         phase = item["phases"][index]
+        if index == 7 and phase["status"] == "awaiting_approval":
+            return ("HG-5 approved; publish PR and record its URL" if self._approved(item, feature_id, "HG-5")
+                else "Phase 8 draft ready; awaiting HG-5 approval")
         if index == 6 and phase["verdict"] == "CHANGES-REQUIRED":
             return ("BLOCKED: review retry limit reached; request HG-4" if item["reviewRetries"] >= 2
                     else "Run rework to start the next developer retry")
@@ -321,8 +425,7 @@ class Tracker:
                     else "Run rework to return findings to the architect")
         if index == 5 and phase["verdict"] == "FAIL":
             if item.get("verificationBugfixPending"):
-                return ("Route verification failures to bugfix-agent; after the feature bug-finding "
-                        "report is written, run rework and rerun Phase 6")
+                return f"bugfix-agent: {item.get('bugfix', {}).get('status', 'ready')}; complete recovery before Phase 6 rework"
             return "Run rework to rerun Phase 6 after bugfix recovery"
         return f"Phase {index + 1} ({phase['name']}): {phase['status']}; use start to resume"
 
@@ -346,9 +449,18 @@ def main(argv=None):
     finish_parser.add_argument("number")
     finish_parser.add_argument("verdict")
     finish_parser.add_argument("extras", nargs="*")
-    for name in ("rework", "resume"):
+    for name in ("rework", "resume", "ensure-bugfix"):
         command = commands.add_parser(name)
         command.add_argument("feature_id")
+    bugfix_start = commands.add_parser("start-bugfix")
+    bugfix_start.add_argument("feature_id")
+    bugfix_finish = commands.add_parser("finish-bugfix")
+    bugfix_finish.add_argument("feature_id")
+    bugfix_finish.add_argument("verdict")
+    bugfix_finish.add_argument("extras", nargs="*")
+    publish_parser = commands.add_parser("publish")
+    publish_parser.add_argument("feature_id")
+    publish_parser.add_argument("url")
     reopen_parser = commands.add_parser("reopen")
     reopen_parser.add_argument("feature_id")
     reopen_parser.add_argument("number")

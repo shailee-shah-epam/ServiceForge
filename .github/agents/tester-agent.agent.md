@@ -31,4 +31,4 @@ In pipeline mode, before writing tests or running verification, confirm implemen
 5. If a DoD item is too vague to test, say so — don't invent an interpretation.
 
 ## Output
-Test code under `backend/src/test` (and frontend specs if in scope) plus `pipeline/verification/feature-N-verification.md`. Verdict: `PASS` | `FAIL` | `BLOCKED`. Each `FAIL` must name all failed DoD/AC items, expected versus actual behavior, reproducible evidence, and suspected cause; after the bugfix handoff, rerun full applicable verification and update the report.
+Test code under `backend/src/test` (and frontend specs if in scope) plus `pipeline/verification/feature-N-verification.md`. Verdict: `PASS` | `FAIL` | `BLOCKED`. Each `FAIL` must name all failed DoD/AC items, expected versus actual behavior, reproducible evidence, and suspected cause; after a bugfix or review retry, rerun full applicable verification and append an identified attempt with commands, results, findings and the latest verdict without deleting earlier attempts. Return the cumulative test paths.

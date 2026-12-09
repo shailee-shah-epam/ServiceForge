@@ -4,7 +4,7 @@ import sys
 import os
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from config import CHARS_PER_TOKEN
-# Conservative estimator (over-counts vs. typical tokenizers) so the ceiling is never exceeded in practice. See audit gap G4.
+# Character estimate only; model tokenizer counts can exceed this approximation.
 
 
 def estimate(text):

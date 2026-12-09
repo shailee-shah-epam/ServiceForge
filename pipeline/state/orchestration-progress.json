@@ -7,6 +7,11 @@
       "branch": "EPMINAI-6308-feature-2-parts-reservation",
       "designRetries": 0,
       "reviewRetries": 0,
+      "bugfix": {
+        "status": "pending",
+        "verdict": null,
+        "artifacts": []
+      },
       "gateBaselines": {
         "HG-1": 0,
         "HG-2": 0,

@@ -32,11 +32,11 @@ Standalone: complete only the requested bug fix and artifacts, without pipeline 
 4. Add or update a test that fails before your fix and passes after it.
 5. Re-run the full relevant test suite to confirm the fix and rule out new regressions.
 6. If the bug reflects a systemic gap rather than a one-off mistake, record a new standing rule under `.github/rules/<slug>.md`, per `AGENTS.md`'s "Project-wide rules" convention.
-7. Standalone appends findings to `pipeline/bugs_finding/bug-findings.md`; pipeline recovery creates or updates `pipeline/bugs_finding/feature-N-bug-finding.md` with every verification failure handled, its evidence, root cause, fix, regression test, and relevant suite results.
+7. Standalone appends findings to `pipeline/bugs_finding/bug-findings.md`; pipeline recovery appends each attempt to `pipeline/bugs_finding/feature-N-bug-finding.md` with every verification failure handled, its evidence, root cause, fix, regression test, and relevant suite results. Preserve earlier attempts.
 
 ## Output
 
-Fixed code, regression tests, and the appropriate report path. For pipeline recovery, return results to the orchestrator and do not invoke tester-agent directly.
+Fixed code, regression tests, and the appropriate report path. For pipeline recovery, return `READY` or `BLOCKED`, all fixed code and regression test paths, and the report to the orchestrator; do not invoke tester-agent directly or update the progress registry yourself.
 
 ## Evaluation criteria
 

@@ -112,7 +112,8 @@ def set_status(id_, status, file=None):
         old = m['status']
         m['status'] = status
         save(db, file)
-        ledger.append('update', {'id': id_, 'field': 'status', 'from': old, 'to': status}, file)
+        ledger.append('update', {'id': id_, 'title': m.get('title'), 'summary': m.get('summary'), 'pointer': m.get('pointer'),
+                     'field': 'status', 'from': old, 'to': status}, file)
         return True
 
     return with_lock(file, do)

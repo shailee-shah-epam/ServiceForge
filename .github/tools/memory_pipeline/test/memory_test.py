@@ -43,6 +43,33 @@ def fresh():
 
 
 class MemoryTests(unittest.TestCase):
+    def test_task_relevance_not_feature_popularity(self):
+        fresh()
+        ingest([cand()], namespace=MAIN)
+        for prompt in ['', 'the and for', 'sourdough recipe oven hydration starter']:
+            result = retrieve(prompt=prompt, feature=1, namespace=MAIN)
+            self.assertEqual(result['injection'], '')
+            self.assertEqual(result['tokens'], 0)
+
+    def test_wrapper_accounts_for_assembled_estimate(self):
+        fresh()
+        ingest([cand()], namespace=MAIN)
+        result = retrieve(prompt='travel buffer booked jobs', namespace=MAIN)
+        self.assertTrue(result['items'])
+        self.assertIn(f'used="{result["tokens"]:04d}"', result['injection'])
+        self.assertEqual(result['tokens'], estimate(result['injection']))
+        for ceiling in (0, 1, 40, 100, 500):
+            bounded = retrieve(prompt='travel buffer booked jobs', namespace=MAIN, ceiling=ceiling)
+            self.assertLessEqual(bounded['tokens'], ceiling)
+            self.assertEqual(sum(item['tokens'] for item in bounded['items']), bounded['tokens'])
+
+    def test_incidental_match_cannot_rescue_popular_memory(self):
+        fresh()
+        ingest([cand(title='Popular accounting decision', text='Booked jobs account for travel because technicians drive between sites.')], namespace=MAIN)
+        result = retrieve(prompt='memory retrieval token accounting readable usage reports canonical audit saved publication',
+                          feature=1, namespace=MAIN)
+        self.assertEqual(result['injection'], '')
+
     def test_01_ma_w2_filter_discards(self):
         """[MA-W2] filter: discards raw stdout, stack traces, chatter, transient state, secrets, PII -- with a reason code"""
         cases = [

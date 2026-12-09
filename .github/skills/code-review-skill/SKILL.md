@@ -36,4 +36,6 @@ Challenge **why** decisions were made, not just whether they compile. You are re
 **Verdict:** APPROVE | CHANGES-REQUIRED | NEEDS-HUMAN
 ```
 - **APPROVE** — no BLOCKER/MAJOR. **CHANGES-REQUIRED** — fixable by developer-agent. **NEEDS-HUMAN** — any security finding, a rule waiver request, or cycle limit reached (→ HG-4).
+- First classify the behavior changed by the diff. Automatic `APPROVE` and `CHANGES-REQUIRED` are available only for read-only changes. Any data creation or mutation (including update/delete behavior) or any database, persistence, schema, or data-model change requires `NEEDS-HUMAN` and HG-4 in pipeline mode, even when the code is otherwise correct. Evaluate effects across API, service, UI, and storage layers; the absence of SQL does not make an in-memory data mutation read-only. For standalone reviews, report the same verdict and identify the human decision needed without initiating a pipeline gate.
+- Preserve the existing `NEEDS-HUMAN` triggers: any security finding, rule-waiver request, or cycle limit reached also requests HG-4 in pipeline mode.
 - Each retry review covers the fixes plus anything missed in the preceding review; say which. The initial review may be followed by at most two developer retries and their reviews, as recorded by the orchestrator in `pipeline/orchestration.md`.

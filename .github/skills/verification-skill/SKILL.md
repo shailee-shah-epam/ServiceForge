@@ -19,5 +19,7 @@ In standalone mode, verify the supplied implementation against the available spe
 ## Report: `pipeline/verification/feature-N-verification.md`
 Header; **Environment & commands run** (with results); **Branch verification** (selected and observed local/remote branch and context-handoff evidence, or reason not verified); **Traceability table** (`DoD/AC | test | result | smoke`); **Failures** (each names the DoD/AC item, expected vs actual, suspected cause — never "test 3 failed"); **Vague DoD items** you could not test; **UX alignment**; Handoff `Verdict: PASS | FAIL | BLOCKED`.
 
+For every verification rerun, preserve previous attempts and append a clearly identified attempt with its evidence, commands and results. The handoff must identify the latest verdict and all test paths across attempts.
+
 ## Routing
 In pipeline mode, a confirmed `FAIL` returns to the orchestrator with every failing DoD/AC item and evidence. The orchestrator routes the findings to `bugfix-agent`; after all confirmed failures are fixed and recorded in `pipeline/bugs_finding/feature-N-bug-finding.md`, it reopens Phase 6 and sends the work back to `tester-agent`. Verification must pass before Phase 7 review. Use `BLOCKED` for unavailable infrastructure, an untestable DoD item, or a failure requiring a scope/design decision. In standalone mode, return failures to the user without invoking another agent.

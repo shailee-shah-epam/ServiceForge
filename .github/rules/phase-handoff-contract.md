@@ -27,4 +27,4 @@ This contract governs pipeline execution. For standalone agent calls, follow the
 
 4. **Stop on bad input.** Missing, empty, or self-contradictory input → write `Verdict: BLOCKED` with the reason and stop. No guessing, no silent fallback.
 5. **Short reply.** The agent's final message to the orchestrator is at most 10 lines: artifact path, verdict, blocking findings.
-6. **Agents don't commit or push.** The orchestrator handles commits and pushes only with the appropriate authorization. In pipeline mode, the PR agent may create a GitHub PR through MCP only after HG-5, following the publication handoff in `pipeline/orchestration.md`.
+6. **Controlled publication.** In pipeline mode, only the PR agent may stage, commit and push the explicitly approved feature changes during Phase 8 preparation, with appropriate authorization and the safeguards in `pipeline/orchestration.md`. It may create a GitHub PR through MCP only after HG-5. Other agents do not commit or push; standalone drafts do not authorize either action.

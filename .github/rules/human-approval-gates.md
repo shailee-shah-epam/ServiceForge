@@ -11,7 +11,7 @@ These gates govern feature pipeline execution. A standalone agent task does not 
 | HG-1 | 1 Requirements | Always | Spec + requirements: scope, out-of-scope, Definition of Done, Jira ticket ID if supplied |
 | HG-2 | 3 Design Review | Conditional | Design, when the reviewer says NEEDS-HUMAN, the refine loop hit its limit, or the ADR touches data model / concurrency / a new dependency |
 | HG-3 | 4 Planner | Always | Implementation plan — the last cheap checkpoint before pipeline implementation |
-| HG-4 | 7 Code Review | Conditional | Unresolved blockers after the loop limit, any security finding, or a rule waiver |
+| HG-4 | 7 Code Review | Conditional | Any non-read-only data change (create/mutate/update/delete), any database/persistence/schema/data-model change, any security finding, a rule waiver, or unresolved blockers after the loop limit |
 | HG-5 | 8 PR Generator | Always | The PR description and readiness for PR handoff |
 
 ## How a human approves

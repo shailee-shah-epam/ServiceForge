@@ -84,3 +84,13 @@ python memory_pipeline/promote.py "serviceforge:feature/SF-2-parts:dev" "service
 ```
 
 Phase start and finish invoke the memory lifecycle automatically through the orchestration tracker.
+
+Retrieval requires relevance to the supplied task before feature enrichment can influence ranking. Empty or unrelated tasks inject nothing, never the entire store. Budgets measure the full rendered block with `ceil(characters / 3.5)`, including its wrapper, not actual provider tokens. The JSON store is still parsed locally in full; only selected bounded context is sent to the agent.
+
+After successful `publish` state persistence, completion refreshes usage and runs `validate/audit.py` once. Phase finishes and READY drafts do not generate a completion audit. `memory-audit-report.md` is the only audit artifact; nonempty legacy snapshots are consolidated as historical evidence before duplicate files are removed. `validate/audit_instructions.py` delegates to the same generator.
+
+`memory-usage-report.md` remains a separate usage report with memory IDs, skip reasons, outcomes, and updates. IDs are displayed directly from ledger entries, without resolving them to titles, summaries, or source pointers. Comparable totals exclude older summary-only baselines, and actual provider consumption and cost remain unavailable. Regenerate usage without claiming pipeline completion:
+
+```sh
+python .github/tools/memory_pipeline/lifecycle.py report
+```
