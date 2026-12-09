@@ -2,14 +2,16 @@ package com.serviceforge.controller;
 
 import com.serviceforge.dto.ApiError;
 import com.serviceforge.dto.BookJobRequest;
-import com.serviceforge.dto.ReservationBatchResponse;
 import com.serviceforge.dto.ReservationLineResponse;
+import com.serviceforge.dto.ReservationBatchResponse;
 import com.serviceforge.dto.ReservePartsRequest;
 import com.serviceforge.model.Job;
-import com.serviceforge.model.ReservationBatch;
+import com.serviceforge.model.ReservationOperationOutcome;
+import com.serviceforge.model.ReservationOperationResult;
 import com.serviceforge.service.PartReservationService;
 import com.serviceforge.service.TechnicianAvailabilityService;
 import jakarta.validation.Valid;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -41,11 +43,11 @@ public class JobController {
                     request.getCustomerName(),
                     request.getStartTime(),
                     request.getEndTime());
-            return ResponseEntity.status(201).body(job);
+            return ResponseEntity.status(HttpStatus.CREATED).body(job);
         } catch (IllegalArgumentException e) {
-            return ResponseEntity.status(404).body(new ApiError(e.getMessage()));
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(new ApiError(e.getMessage()));
         } catch (IllegalStateException e) {
-            return ResponseEntity.status(409).body(new ApiError(e.getMessage()));
+            return ResponseEntity.status(HttpStatus.CONFLICT).body(new ApiError(e.getMessage()));
         }
     }
 
@@ -53,14 +55,15 @@ public class JobController {
     public ResponseEntity<ReservationBatchResponse> reserveParts(
             @PathVariable Long jobId,
             @Valid @RequestBody ReservePartsRequest request) {
-        ReservationBatch batch = reservationService.reservePartsForJob(jobId, request);
-        ReservationBatchResponse body = reservationService.toBatchResponse(batch);
-        int status = batch.isRepeated() ? 200 : 201;
-        return ResponseEntity.status(status).body(body);
+        ReservationOperationResult result = reservationService.reserveParts(jobId, request);
+        HttpStatus status = result.getOutcome() == ReservationOperationOutcome.REPLAYED
+                ? HttpStatus.OK
+                : HttpStatus.CREATED;
+        return ResponseEntity.status(status).body(reservationService.toBatchResponse(result.getBatch()));
     }
 
     @GetMapping("/{jobId}/parts/reservations")
     public ResponseEntity<List<ReservationLineResponse>> getReservations(@PathVariable Long jobId) {
-        return ResponseEntity.ok(reservationService.getReservationsForJob(jobId));
+        return ResponseEntity.ok(reservationService.getReservations(jobId));
     }
 }
