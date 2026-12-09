@@ -5,13 +5,11 @@ import { FormsModule } from '@angular/forms';
 
 import { AppComponent } from './app.component';
 import { TechnicianCalendarComponent } from './technician-calendar/technician-calendar.component';
-import { PartsReservationComponent } from './parts-reservation/parts-reservation.component';
 
 @NgModule({
   declarations: [
     AppComponent,
-    TechnicianCalendarComponent,
-    PartsReservationComponent
+    TechnicianCalendarComponent
   ],
   imports: [
     BrowserModule,

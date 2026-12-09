@@ -1,18 +1,16 @@
 package com.serviceforge.service;
 
 import com.serviceforge.data.MockDataStore;
-import com.serviceforge.dto.ReservationBatchResponse;
+import com.serviceforge.dto.ReservationLineRequest;
 import com.serviceforge.dto.ReservationLineResponse;
+import com.serviceforge.dto.ReservationBatchResponse;
 import com.serviceforge.dto.ReservePartsRequest;
 import com.serviceforge.exception.ReservationNotFoundException;
-import com.serviceforge.model.Part;
 import com.serviceforge.model.PartReservation;
 import com.serviceforge.model.ReservationBatch;
-import com.serviceforge.model.ReservationOperationResult;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
-import java.util.Optional;
 import java.util.stream.Collectors;
 
 @Service
@@ -24,13 +22,13 @@ public class PartReservationService {
         this.dataStore = dataStore;
     }
 
-    public Optional<Part> getPart(Long partId) {
-        return dataStore.findPart(partId);
+    public ReservationBatch reservePartsForJob(Long jobId, ReservePartsRequest request) {
+        List<ReservationLineRequest> lines = request == null ? null : request.getReservations();
+        return dataStore.reservePartsForJob(jobId, lines);
     }
 
-    public ReservationOperationResult reserveParts(Long jobId, ReservePartsRequest request) {
-        return dataStore.reservePartsAtomically(jobId,
-                request == null ? null : request.getReservations());
+    public ReservationBatch reservePartsForJob(Long jobId, List<ReservationLineRequest> lines) {
+        return dataStore.reservePartsForJob(jobId, lines);
     }
 
     public ReservationBatchResponse toBatchResponse(ReservationBatch batch) {
@@ -39,7 +37,7 @@ public class PartReservationService {
                 .collect(Collectors.toList()));
     }
 
-    public List<ReservationLineResponse> getReservations(Long jobId) {
+    public List<ReservationLineResponse> getReservationsForJob(Long jobId) {
         if (dataStore.findJob(jobId).isEmpty()) {
             throw new ReservationNotFoundException("No job with id " + jobId);
         }
