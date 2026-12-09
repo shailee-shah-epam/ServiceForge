@@ -30,6 +30,16 @@ An explicitly requested pipeline always uses pipeline mode, even when one agent 
 | 7 | Review | `review-agent` (sub-agent to `developer-agent`) | — | `code-review` | `pipeline/reviews/feature-N-code-review.md` | APPROVE · CHANGES-REQUIRED · NEEDS-HUMAN | **HG-4** conditional |
 | 8 | PR Generator | `pr-generator-agent` | — | `pr-generation` | `pipeline/pr/feature-N-pr.md` | READY · BLOCKED | **HG-5** always |
 
+## Model Assignments
+
+Use these model assignments for the artifact author and its independent reviewer. In Copilot, the models are pinned in the corresponding `.github/agents/` definitions.
+
+| Step | Author | Model | Reviewer | Model |
+|---|---|---|---|---|
+| ADR | `architect-agent` | Claude Opus 5 | `design-reviewer-agent` | GPT-6.1 Sol |
+| Code | `developer-agent` | Claude Sonnet 5.5 | `review-agent` | GPT-5.3-Codex |
+| Tests | `tester-agent` | GPT-5.3-Codex | `test-reviewer-agent` | Claude Sonnet 5.5 |
+
 Sub-agents do not replace their phase lead or own the overall feature workflow. The named phase lead invokes assigned sub-agents, except for verification recovery, which is orchestrator-owned.
 Role files: `.claude/agents/<name>.md` (Claude Code) and `.github/agents/<name>.agent.md` (Copilot). Skills: `.claude/skills/<name>-skill/SKILL.md` and `.github/skills/<name>-skill/SKILL.md`. Cross-cutting skill: `approval-gate-skill`. Standalone bug fixing stays outside the feature pipeline; confirmed Phase 6 failures use the orchestrator-owned bugfix recovery route below.
 

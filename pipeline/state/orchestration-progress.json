@@ -2,15 +2,16 @@
   "version": 1,
   "features": {
     "2": {
-      "spec": "pipeline/features/feature-2-parts-reservation.md",
+      "spec": "pipeline/features/feature-2-parts-stock.md",
       "jira": "EPMINAI-6308",
-      "branch": "EPMINAI-6308-feature-2-parts-reservation",
-      "designRetries": 0,
-      "reviewRetries": 0,
+      "branch": "EPMINAI-6308-feature-2-parts-stocks",
+      "designRetries": 1,
+      "reviewRetries": 1,
       "gateBaselines": {
         "HG-1": 0,
         "HG-2": 0,
-        "HG-3": 0
+        "HG-3": 0,
+        "HG-5": 0
       },
       "phases": [
         {
@@ -18,7 +19,7 @@
           "status": "completed",
           "verdict": "READY",
           "artifacts": [
-            "pipeline/features/feature-2-parts-reservation.md",
+            "pipeline/features/feature-2-parts-stock.md",
             "pipeline/requirements/feature-2-requirements.md"
           ]
         },
@@ -49,28 +50,48 @@
         },
         {
           "name": "implementation",
-          "status": "failed",
-          "verdict": "BLOCKED",
-          "artifacts": []
+          "status": "completed",
+          "verdict": "READY",
+          "artifacts": [
+            "pipeline/features/feature-2-parts-stock.md",
+            "pipeline/decisions/feature-2-decisions.md",
+            "backend/src/main/java/com/serviceforge/controller/JobController.java"
+          ]
         },
         {
           "name": "verification",
-          "status": "pending",
-          "verdict": null,
-          "artifacts": []
+          "status": "completed",
+          "verdict": "PASS",
+          "artifacts": [
+            "pipeline/verification/feature-2-verification.md",
+            "pipeline/verification/feature-2-verification.md",
+            "backend/src/test/java/com/serviceforge/controller/Feature2ControllerTest.java",
+            "backend/src/test/java/com/serviceforge/data/MockDataStoreConcurrencyTest.java",
+            "backend/src/test/java/com/serviceforge/service/PartReservationServiceTest.java",
+            "backend/src/test/java/com/serviceforge/service/TechnicianAvailabilityServiceTest.java",
+            "pipeline/bugs_finding/feature-2-bug-finding.md"
+          ]
         },
         {
           "name": "code-review",
-          "status": "pending",
-          "verdict": null,
-          "artifacts": []
+          "status": "completed",
+          "verdict": "APPROVE",
+          "artifacts": [
+            "pipeline/reviews/feature-2-code-review.md"
+          ]
         },
         {
           "name": "pr",
-          "status": "pending",
-          "verdict": null,
-          "artifacts": []
+          "status": "completed",
+          "verdict": "READY",
+          "artifacts": [
+            "pipeline/pr/feature-2-pr.md"
+          ]
         }
+      ],
+      "verificationBugfixPending": false,
+      "verificationBugfixReports": [
+        "pipeline/bugs_finding/feature-2-bug-finding.md"
       ]
     }
   }
