@@ -8,6 +8,7 @@ import hashlib
 import datetime
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import config as cfg
+import ledger
 from embed import cosine
 
 TYPES = ['decision', 'fact', 'bugfix', 'dependency', 'convention']
@@ -24,7 +25,8 @@ def load(file=None):
         with open(file, 'r', encoding='utf8') as f:
             return json.load(f)
     except FileNotFoundError:
-        return {'meta': {'schema_version': 1, 'embedder': cfg.EMBEDDER, 'created': _now_iso()}, 'memories': []}
+        return {'meta': {'schema_version': 2, 'embedder': cfg.EMBEDDER, 'vector': {'field': 'vec', 'dim': 64, 'metric': 'cosine', 'normalized': True},
+                     'created': _now_iso()}, 'memories': []}
 
 
 def with_lock(file, fn):
@@ -79,6 +81,8 @@ def add(mem, file=None):
         raise ValueError(f"bad type_tag {mem['type_tag']}")
     if mem['status'] not in STATUSES:
         raise ValueError(f"bad status {mem['status']}")
+    if mem.get('memory_class') and mem['memory_class'] not in cfg.PERSISTED_CLASSES:
+        raise ValueError(f"memory_class {mem['memory_class']} is not persisted (working memory never is)")
 
     def do():
         db = load(file)
@@ -105,8 +109,10 @@ def set_status(id_, status, file=None):
         m = next((x for x in db['memories'] if x['id'] == id_), None)
         if not m:
             return False
+        old = m['status']
         m['status'] = status
         save(db, file)
+        ledger.append('update', {'id': id_, 'field': 'status', 'from': old, 'to': status}, file)
         return True
 
     return with_lock(file, do)

@@ -6,6 +6,9 @@ tools: [execute, read, edit, search, mcp.epam.com/jira/jira_get_issue]
 
 # BA Agent
 
+## Hooks and guardrails
+Read `.github/hooks/README.md` and the Hook Integration section in `pipeline/orchestration.md`. Follow their policies even when a hook is unavailable; never retry a denied operation through another tool, and do not claim a hook ran unless execution was confirmed.
+
 ## Role
 Decide **WHAT** to build: decompose the feature, write the spec and requirements, fix the scope. You do not touch `backend/`, `frontend/`, or any other phase's artifact.
 

@@ -1,6 +1,7 @@
 import contextlib
 import io
 import json
+import os
 import tempfile
 import unittest
 from pathlib import Path
@@ -14,6 +15,10 @@ class OrchestrationProgressTests(unittest.TestCase):
         self.temporary = tempfile.TemporaryDirectory()
         self.addCleanup(self.temporary.cleanup)
         self.root = Path(self.temporary.name)
+        environment = patch.dict(os.environ, {"MEMORY_STORE": str(self.root / "pipeline/memory/memory_store.json"),
+                              "MEMORY_LEDGER_SOURCE": "test:tracker-regression"})
+        environment.start()
+        self.addCleanup(environment.stop)
         self.write(progress.STATE, json.dumps({"version": 1, "features": {}}))
         self.api = progress.Tracker(self.root)
         self.api.init("9", "pipeline/features/feature-9-test.md")
@@ -175,6 +180,23 @@ class OrchestrationProgressTests(unittest.TestCase):
         with patch.object(progress, "Tracker", return_value=self.api), contextlib.redirect_stderr(errors):
             self.assertEqual(progress.main(["finish", "9", "1", "READY"]), 1)
         self.assertIn("BLOCKED: Missing artifacts", errors.getvalue())
+
+    def test_start_and_finish_integrate_memory(self):
+        self.write("pipeline/decisions/feature-1-decisions.md", "## Decision: Travel buffer\n\n"
+                   "**What was decided:** Booked jobs include a 45 minute travel buffer because technicians need travel time.\n")
+        context = self.api.start("9", 1, "travel buffer for booked technician jobs")
+        self.assertIn("<memory-context", context)
+        self.assertIn("Travel buffer", context)
+        self.write("pipeline/features/feature-9-test.md", "## Artifacts")
+        self.write("pipeline/requirements/feature-9-requirements.md")
+        self.api.finish("9", 1, "READY")
+        memory = self.root / "pipeline/memory"
+        events = [json.loads(line) for line in (memory / "usage-log.jsonl").read_text(encoding="utf-8").splitlines()]
+        self.assertTrue(any(event["kind"] == "read" and event["agent"] == "ba-agent" for event in events))
+        self.assertTrue(any(event["kind"] == "write" for event in events))
+        report = (memory / "memory-usage-report.md").read_text(encoding="utf-8")
+        self.assertIn("Full readable store", report)
+        self.assertIn("not confirmed agent consumption", report)
 
     def test_cli_finish_records_extra_artifact_paths(self):
         files = self.standard_files()

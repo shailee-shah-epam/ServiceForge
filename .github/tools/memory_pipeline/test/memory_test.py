@@ -117,6 +117,16 @@ class MemoryTests(unittest.TestCase):
             self.assertLessEqual(r['tokens'], ceiling)
             self.assertLessEqual(estimate(r['injection']), ceiling)
 
+    def test_explicit_ceiling_cannot_override_agent_budget(self):
+        fresh()
+        ingest([cand(title='Buffer decision')], namespace=MAIN)
+        result = retrieve(prompt='travel buffer for booked jobs and technicians', namespace=MAIN,
+                          agent='pr-generator-agent', ceiling=10000)
+        self.assertEqual(result['ceiling'], cfg.agent_ceiling('pr-generator-agent'))
+        self.assertLessEqual(result['tokens'], result['ceiling'])
+        with self.assertRaises(ValueError):
+            retrieve(prompt='buffer', namespace=MAIN, agent='unknown', ceiling=100)
+
     def test_08_ma_r4_progressive_disclosure(self):
         """[MA-R4] read path: progressive disclosure -- a tight budget degrades items to pointer lines instead of dropping everything"""
         r = retrieve(prompt='travel buffer minutes for booked jobs', feature=2, namespace=BRANCH, ceiling=130)
@@ -125,12 +135,17 @@ class MemoryTests(unittest.TestCase):
 
     def test_09_ma_r2_r5_hybrid_ranking(self):
         """[MA-R2,MA-R5] read path: ranking is hybrid -- relevance beats recency/importance, and an irrelevant query injects nothing"""
+        fresh()
+        import extract
+        ingest([candidate for candidate in extract.all_repo_candidates() if candidate.get('source_task') == 'feature-1'], namespace=MAIN)
         hit = retrieve(prompt='what is the travel buffer between technician jobs', feature=2, namespace=BRANCH)
         self.assertTrue(any('45 minutes' in i['title'] for i in hit['items'][:3]))
         self.assertTrue(all(i['relevance'] >= cfg.MIN_RELEVANCE for i in hit['items']))
         none_r = retrieve(prompt='how do I configure kubernetes ingress certificates for grafana', namespace=BRANCH)
         self.assertEqual(none_r['injection'], '')
         self.assertEqual(len(none_r['items']), 0)
+        unrelated = retrieve(prompt='sourdough recipe oven hydration starter', namespace=BRANCH)
+        self.assertEqual(unrelated['injection'], '')
 
     def test_10_ma_r2_recency(self):
         """[MA-R2] read path: recency matters -- with equal relevance the newer memory wins"""
@@ -254,8 +269,8 @@ class MemoryTests(unittest.TestCase):
         """[MA-R8] read path: memories derived from the active feature spec are not re-injected (already in working context)"""
         fresh()
         ingest([cand(title='Spec echo', type_tag='dependency', text='Feature 2 depends on the Job model and booking flow from Feature 1 for part reservations.',
-                      source_task='feature-2', pointer='pipeline/features/feature-2-parts-stock-reservation.md')], namespace=BRANCH)
-        r = retrieve(prompt='reserve parts against a booked job using the booking flow', feature=2, namespace=BRANCH)
+                      source_task='feature-1', pointer='pipeline/features/feature-1-technician-availability.md')], namespace=BRANCH)
+        r = retrieve(prompt='reserve parts against a booked job using the booking flow', feature=1, namespace=BRANCH)
         self.assertFalse(any(i['title'] == 'Spec echo' for i in r['items']))
         self.assertTrue(any('working context' in d.get('reason', '') for d in r['dropped']))
 

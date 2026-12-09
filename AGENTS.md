@@ -34,6 +34,11 @@ npm start                    # serves http://localhost:4200
 | Feature specifications (one file per feature — see the [feature-spec convention](pipeline/features/feature-1-technician-availability.md)) | `pipeline/features/feature-N-<slug>.md` |
 | Decisions made while building a feature (what later features must remember) | `pipeline/decisions/feature-N-decisions.md` |
 | Project-wide rules | `.github/rules/`; add a rule when a shipped bug reveals a recurring systemic issue |
+| Hook behavior and registration | `.github/hooks/README.md` and `pipeline/orchestration.md` |
+
+## Hooks and guardrails
+
+Before acting, every agent must read `.github/hooks/README.md` and the Hook Integration section in `pipeline/orchestration.md`. Follow the documented policies whether or not a hook is active in the current tool. A hook denial is a stop signal: do not retry through another tool, shell, or encoding to bypass it. Treat hook output as enforcement evidence only when the hook is registered and its execution is confirmed; otherwise apply the policy manually and report any unavailable enforcement.
 
 ## Coding conventions
 

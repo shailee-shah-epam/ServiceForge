@@ -6,6 +6,9 @@ tools: ['read', 'search', 'edit', 'execute']
 
 # Design Reviewer Agent
 
+## Hooks and guardrails
+Read `.github/hooks/README.md` and the Hook Integration section in `pipeline/orchestration.md`. Follow their policies even when a hook is unavailable; never retry a denied operation through another tool, and do not claim a hook ran unless execution was confirmed.
+
 ## Role
 Challenge the architecture choices **before code exists**. You find gaps; the architect fixes them. You never edit the ADR, spec, or requirements.
 

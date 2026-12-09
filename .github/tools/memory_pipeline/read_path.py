@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # READ PATH: query construction -> namespace-scoped candidate set -> relevance gate -> hybrid ranking (relevance + recency + importance, status-weighted)
 # -> token-budget enforcement with progressive disclosure -> JIT injection block.
-# CLI:  python read_path.py --query "text" [--feature 2] [--ceiling 500] [--namespace ns] [--json]
+# CLI:  python read_path.py --query "text" [--agent planner-agent] [--feature 2] [--ceiling 500] [--namespace ns] [--json]   (--agent applies the §7 per-agent ceiling)
 import os
 import sys
 import re
@@ -10,6 +10,7 @@ import json
 import time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import config as cfg
+import ledger
 from embed import tokenize, embed_tokens, cosine
 from tokens import estimate, truncate
 import store
@@ -101,7 +102,7 @@ def rank(q, namespace=None, now=None, store_file=None):
     scored = []
     for i, d in enumerate(docs):
         m = d['m']
-        sem = max(0, cosine(qv, m['vec']))
+        sem = max(0, cosine(qv, m['vec'])) if lex[i] else 0
         relevance = 0.6 * lex[i] + 0.4 * sem
         ts = m.get('event_date') or m['timestamp']
         parsed = _parse_date(ts)
@@ -136,9 +137,22 @@ def line(m, level):
 
 
 # Budget enforcement: items are added best-first; each tries full summary -> short summary -> pointer line -> dropped.
-def retrieve(prompt='', feature=None, namespace=None, ceiling=None, exclude=None, now=None, store_file=None):
+def retrieve(prompt='', feature=None, namespace=None, ceiling=None, exclude=None, now=None, store_file=None, agent=None):
     namespace = namespace or cfg.namespace()
-    ceiling = ceiling if ceiling is not None else cfg.TOKEN_CEILING
+    limit = cfg.agent_ceiling(agent) if agent else cfg.TOKEN_CEILING
+    ceiling = max(0, min(ceiling if ceiling is not None else limit, limit))
+    out = _retrieve(prompt, feature, namespace, ceiling, exclude, now, store_file)
+    out['agent'], out['ceiling'] = (cfg.agent_key(agent) if agent else None), ceiling
+    baseline = sum(estimate(m.get('summary', '')) for m in store.list_(store_file)
+                   if m.get('namespace') in cfg.read_chain(namespace) and m.get('status') != 'superseded')
+    ledger.append('read', {'agent': out['agent'] or 'hook', 'feature': out['query']['feature'], 'namespace': namespace, 'ceiling': ceiling,
+                           'tokens': out['tokens'], 'baseline_tokens': baseline,
+                           'retrieved': [{k: i.get(k) for k in ('id', 'title', 'type_tag', 'memory_class', 'level', 'tokens', 'score')} for i in out['items']],
+                           'skipped': out['dropped']}, store_file)
+    return out
+
+
+def _retrieve(prompt, feature, namespace, ceiling, exclude, now, store_file):
     exclude = exclude or set()
     q = build_query(prompt, feature)
     r = rank(q, namespace=namespace, now=now, store_file=store_file)
@@ -166,6 +180,7 @@ def retrieve(prompt='', feature=None, namespace=None, ceiling=None, exclude=None
             if used + n <= ceiling:
                 body.append(l_)
                 items.append({'id': r_['m']['id'], 'title': r_['m']['title'], 'type_tag': r_['m']['type_tag'],
+                              'memory_class': r_['m'].get('memory_class') or cfg.MEMORY_CLASS.get(r_['m']['type_tag']),
                               'status': r_['m']['status'], 'namespace': r_['m']['namespace'], 'score': round(r_['score'], 3),
                               'relevance': round(r_['relevance'], 3), 'recency': round(r_['recency'], 3), 'level': level, 'tokens': n})
                 used += n
@@ -190,7 +205,7 @@ def main():
         return a[a.index(k) + 1] if k in a else None
 
     r = retrieve(prompt=get('--query') or '', feature=int(get('--feature')) if get('--feature') else None,
-                 namespace=get('--namespace') or cfg.namespace(), ceiling=int(get('--ceiling')) if get('--ceiling') else cfg.TOKEN_CEILING)
+                 namespace=get('--namespace') or cfg.namespace(), ceiling=int(get('--ceiling')) if get('--ceiling') else None, agent=get('--agent'))
     if '--json' in a:
         print(json.dumps({'tokens': r['tokens'], 'items': r['items'], 'dropped': r['dropped'], 'chain': r['chain']}, indent=2))
         return

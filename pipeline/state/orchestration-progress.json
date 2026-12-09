@@ -2,16 +2,15 @@
   "version": 1,
   "features": {
     "2": {
-      "spec": "pipeline/features/feature-2-part-stock-reservation.md",
+      "spec": "pipeline/features/feature-2-parts-reservation.md",
       "jira": "EPMINAI-6308",
-      "branch": "EPMINAI-6308-feature-2-part-stock-reservation",
+      "branch": "EPMINAI-6308-feature-2-parts-reservation",
       "designRetries": 0,
-      "reviewRetries": 1,
+      "reviewRetries": 0,
       "gateBaselines": {
         "HG-1": 0,
         "HG-2": 0,
-        "HG-3": 0,
-        "HG-5": 0
+        "HG-3": 0
       },
       "phases": [
         {
@@ -19,7 +18,7 @@
           "status": "completed",
           "verdict": "READY",
           "artifacts": [
-            "pipeline/features/feature-2-part-stock-reservation.md",
+            "pipeline/features/feature-2-parts-reservation.md",
             "pipeline/requirements/feature-2-requirements.md"
           ]
         },
@@ -35,7 +34,7 @@
         {
           "name": "design-review",
           "status": "completed",
-          "verdict": "NEEDS-HUMAN",
+          "verdict": "READY",
           "artifacts": [
             "pipeline/adr/feature-2-design-review.md"
           ]
@@ -50,60 +49,27 @@
         },
         {
           "name": "implementation",
-          "status": "completed",
-          "verdict": "READY",
-          "artifacts": [
-            "pipeline/features/feature-2-part-stock-reservation.md",
-            "pipeline/decisions/feature-2-decisions.md",
-            "backend/src/main/java/com/serviceforge/data/MockDataStore.java",
-            "backend/src/main/java/com/serviceforge/model/Part.java",
-            "backend/src/main/java/com/serviceforge/model/Reservation.java",
-            "backend/src/main/java/com/serviceforge/dto/PartResponse.java",
-            "backend/src/main/java/com/serviceforge/dto/ReservationRequest.java",
-            "backend/src/main/java/com/serviceforge/dto/ReservationPartRequest.java",
-            "backend/src/main/java/com/serviceforge/dto/ReservationResponse.java",
-            "backend/src/main/java/com/serviceforge/dto/ReservedPartResponse.java",
-            "backend/src/main/java/com/serviceforge/service/PartReservationService.java",
-            "backend/src/main/java/com/serviceforge/controller/PartController.java",
-            "backend/src/main/java/com/serviceforge/controller/ReservationController.java",
-            "frontend/src/app/models/part.model.ts",
-            "frontend/src/app/models/reservation.model.ts",
-            "frontend/src/app/services/part.service.ts",
-            "frontend/src/app/part-reservation/part-reservation.component.ts",
-            "frontend/src/app/part-reservation/part-reservation.component.html",
-            "frontend/src/app/part-reservation/part-reservation.component.css",
-            "frontend/src/app/app.module.ts",
-            "frontend/src/app/app.component.html"
-          ]
+          "status": "failed",
+          "verdict": "BLOCKED",
+          "artifacts": []
         },
         {
           "name": "verification",
-          "status": "completed",
-          "verdict": "PASS",
-          "artifacts": [
-            "pipeline/verification/feature-2-verification.md",
-            "pipeline/verification/feature-2-verification.md",
-            "backend/src/test/java/com/serviceforge/service/PartReservationServiceTest.java",
-            "backend/src/test/java/com/serviceforge/service/PartReservationConcurrencyTest.java",
-            "backend/src/test/java/com/serviceforge/controller/PartControllerTest.java",
-            "backend/src/test/java/com/serviceforge/controller/ReservationControllerTest.java"
-          ]
+          "status": "pending",
+          "verdict": null,
+          "artifacts": []
         },
         {
           "name": "code-review",
-          "status": "completed",
-          "verdict": "APPROVE",
-          "artifacts": [
-            "pipeline/reviews/feature-2-code-review.md"
-          ]
+          "status": "pending",
+          "verdict": null,
+          "artifacts": []
         },
         {
           "name": "pr",
-          "status": "completed",
-          "verdict": "READY",
-          "artifacts": [
-            "pipeline/pr/feature-2-pr.md"
-          ]
+          "status": "pending",
+          "verdict": null,
+          "artifacts": []
         }
       ]
     }

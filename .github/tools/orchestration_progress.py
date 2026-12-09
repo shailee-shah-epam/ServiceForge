@@ -2,6 +2,7 @@ import argparse
 import json
 import os
 import re
+import subprocess
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
@@ -25,6 +26,22 @@ class Tracker:
     def __init__(self, root=ROOT):
         self.root = Path(root).resolve()
         self.state_path = self.root / STATE
+
+    def _memory(self, action, feature_id, number, query=""):
+        script = ROOT / ".github/tools/memory_pipeline/lifecycle.py"
+        env = dict(os.environ, CLAUDE_PROJECT_DIR=str(self.root))
+        try:
+            result = subprocess.run(
+                [sys.executable, str(script), action, str(feature_id), str(number), query],
+                cwd=self.root, env=env, capture_output=True, text=True, encoding="utf-8", timeout=30,
+            )
+            if result.returncode:
+                print(f"Memory {action} unavailable: {result.stderr.strip()}", file=sys.stderr)
+                return ""
+            return result.stdout.strip()
+        except (OSError, subprocess.SubprocessError) as error:
+            print(f"Memory {action} unavailable: {error}", file=sys.stderr)
+            return ""
 
     def _load(self):
         return json.loads(self.state_path.read_text(encoding="utf-8"))
@@ -164,7 +181,7 @@ class Tracker:
         }
         self._save(state)
 
-    def start(self, feature_id, number):
+    def start(self, feature_id, number, query=""):
         state = self._load()
         item = self._feature(state, feature_id)
         index = self._phase_index(number)
@@ -178,6 +195,7 @@ class Tracker:
         self._assert_prerequisites(item, feature_id, index)
         phase.update(status="in_progress", verdict=None)
         self._save(state)
+        return self._memory("start", feature_id, number, query or item["spec"])
 
     def finish(self, feature_id, number, verdict, *extras):
         state = self._load()
@@ -213,6 +231,7 @@ class Tracker:
                 item["gateBaselines"]["HG-4"] = len(self._gate_rows(feature_id, "HG-4"))
         phase["verdict"] = verdict
         self._save(state)
+        return self._memory("finish", feature_id, number, verdict)
 
     def rework(self, feature_id):
         state = self._load()
@@ -306,6 +325,8 @@ def main(argv=None):
         command = commands.add_parser(name)
         command.add_argument("feature_id")
         command.add_argument("number")
+        if name == "start":
+            command.add_argument("--query", default="")
     finish_parser = commands.add_parser("finish")
     finish_parser.add_argument("feature_id")
     finish_parser.add_argument("number")

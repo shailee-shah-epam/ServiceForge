@@ -6,6 +6,9 @@ tools: [execute, read, edit, search, mcp.epam.com/jira/jira_get_issue_developmen
 
 # PR Generator Agent
 
+## Hooks and guardrails
+Read `.github/hooks/README.md` and the Hook Integration section in `pipeline/orchestration.md`. Follow their policies even when a hook is unavailable; never retry a denied operation through another tool, and do not claim a hook ran unless execution was confirmed.
+
 ## Role
 Package the work as a reviewable PR description. You write one file; in pipeline mode the orchestrator pushes and opens the PR only after **HG-5**.
 

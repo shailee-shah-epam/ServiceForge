@@ -42,7 +42,8 @@ def read_chain(ns):
     return seen
 
 
-STORE_PATH = Path(os.environ.get('MEMORY_STORE') or (ROOT / 'memory' / 'memory_store.json'))
+# Common store: lives in pipeline/memory/ next to memory-architecture.md, shared by every feature and agent (§2).
+STORE_PATH = Path(os.environ.get('MEMORY_STORE') or (ROOT / 'pipeline' / 'memory' / 'memory_store.json'))
 TOKEN_CEILING = int(os.environ.get('MEMORY_TOKEN_CEILING', '500'))   # §7 hard ceiling per injection
 SESSION_CEILING = 2000                                               # §7 cumulative ceiling per session
 MAX_ITEMS = 5                                                        # §7
@@ -55,3 +56,37 @@ STATUS_FACTOR = {'active': 1.0, 'resolved': 0.8, 'superseded': 0}    # §6
 NEAR_DUP_COSINE = 0.93                                               # §4 D5b
 CHARS_PER_TOKEN = 3.5                                                # §7 conservative: real English is ~4 chars/token, so we over-count
 EMBEDDER = 'hash-ngram-64-v1'
+
+
+# §3 Memory classes. type_tag (what the item is) -> memory_class (how the pipeline treats it).
+# 'working' is deliberately absent: working memory is per-session scratch (hook session ledger, the injected block) and is never persisted.
+MEMORY_CLASSES = ['semantic', 'episodic', 'procedural', 'working']
+PERSISTED_CLASSES = ['semantic', 'episodic', 'procedural']
+MEMORY_CLASS = {'fact': 'semantic', 'dependency': 'semantic', 'decision': 'episodic', 'bugfix': 'episodic', 'convention': 'procedural'}
+
+# §7 Per-agent budgets. `memory` = hard ceiling on ONE injection for that agent (enforced by read_path --agent; always <= TOKEN_CEILING).
+# `total_context` = PROPOSED whole-invocation budget (prompt + artifacts + memory + output). It is advisory: this pipeline cannot see model usage,
+# so only the memory share is enforced in code. Values are uncalibrated starting points. Rule: memory <= 5% of total_context.
+AGENT_BUDGETS = {
+    'ba-agent':                {'phase': 1, 'memory': 300, 'total_context': 12000},
+    'architect-agent':         {'phase': 2, 'memory': 500, 'total_context': 20000},
+    'design-reviewer-agent':   {'phase': 3, 'memory': 400, 'total_context': 14000},
+    'planner-agent':           {'phase': 4, 'memory': 500, 'total_context': 16000},
+    'developer-agent':         {'phase': 5, 'memory': 500, 'total_context': 30000},
+    'tester-agent':            {'phase': 6, 'memory': 400, 'total_context': 24000},
+    'review-agent':            {'phase': 7, 'memory': 400, 'total_context': 18000},
+    'pr-generator-agent':      {'phase': 8, 'memory': 250, 'total_context': 8000},
+}
+
+
+def agent_key(name):
+    n = (name or '').strip().lower()
+    if n in AGENT_BUDGETS:
+        return n
+    if n + '-agent' in AGENT_BUDGETS:
+        return n + '-agent'
+    raise ValueError(f'unknown agent {name!r}; expected one of {", ".join(AGENT_BUDGETS)}')
+
+
+def agent_ceiling(name):
+    return min(AGENT_BUDGETS[agent_key(name)]['memory'], TOKEN_CEILING)

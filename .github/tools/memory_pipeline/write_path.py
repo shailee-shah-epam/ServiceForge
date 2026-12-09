@@ -12,6 +12,7 @@ from summarize import summarize
 from embed import embed_text
 from tokens import estimate
 import store
+import ledger
 import extract
 
 
@@ -28,7 +29,7 @@ def ingest(candidates, namespace=None, dry_run=False, store_file=None):
         summary = summarize(c['text'], cfg.MAX_SUMMARY_TOKENS)
         mem = {
             'namespace': namespace, 'scope': 'repo' if c.get('source_task') == 'repo' else 'feature',
-            'type_tag': c['type_tag'], 'status': c.get('status') or 'active', 'source_task': c.get('source_task') or 'adhoc',
+            'type_tag': c['type_tag'], 'memory_class': cfg.MEMORY_CLASS[c['type_tag']], 'status': c.get('status') or 'active', 'source_task': c.get('source_task') or 'adhoc',
             'timestamp': datetime.datetime.now(datetime.timezone.utc).isoformat().replace('+00:00', 'Z'),
             'event_date': c.get('event_date'),
             'title': c['title'], 'summary': summary, 'tokens': estimate(summary), 'pointer': c.get('pointer'),
@@ -41,6 +42,10 @@ def ingest(candidates, namespace=None, dry_run=False, store_file=None):
         r = store.add(mem, store_file)
         report.append({'title': c['title'], 'type_tag': c['type_tag'], 'outcome': 'added' if r['outcome'] == 'added' else 'skipped',
                         'code': verdict['code'] if r['outcome'] == 'added' else r.get('code'), 'reason': r.get('reason'), 'id': r.get('id')})
+    if not dry_run:
+        ledger.append('write', {'namespace': namespace, 'added': sum(x['outcome'] == 'added' for x in report),
+                                'skipped': sum(x['outcome'] == 'skipped' for x in report), 'discarded': sum(x['outcome'] == 'discarded' for x in report),
+                                'items': [{k: x.get(k) for k in ('id', 'title', 'type_tag', 'outcome', 'code', 'reason')} for x in report]}, store_file)
     return report
 
 

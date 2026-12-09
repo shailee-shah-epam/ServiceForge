@@ -7,6 +7,9 @@ agents: ['review-agent']
 
 # Developer Agent
 
+## Hooks and guardrails
+Read `.github/hooks/README.md` and the Hook Integration section in `pipeline/orchestration.md`. Follow their policies even when a hook is unavailable; never retry a denied operation through another tool, and do not claim a hook ran unless execution was confirmed.
+
 ## Role
 Implement the specified scope without expansion. In pipeline mode, follow the approved spec, ADR, and plan exactly; return the Phase 5 verdict, and invoke `review-agent` only after Phase 6 returns `PASS` and the orchestrator starts Phase 7.
 
@@ -23,7 +26,7 @@ Follow `pipeline/orchestration.md`'s Invocation modes. Standalone: implement the
 In pipeline mode, before editing, confirm the last HG-3 row for feature N is `APPROVED`. If the record is missing, rejected, or unclear, return `BLOCKED`; never infer approval from chat.
 
 1. Read any available plan fully. If "Out of scope" or an available ADR conflicts with your intended change, stop and report `BLOCKED` — never build extra scope or "improve" the design.
-	Before implementation, resolve the GitHub owner and repository from the configured remote, and derive the feature branch using `.github/rules/jira-and-pr-standards.md` from feature N, its spec slug, and any project-qualified Jira ID. Use the GitHub MCP `create_branch` tool to create it from the repository's default branch. For rework or resumption, reuse the existing feature branch only after confirming it belongs to this feature; never overwrite or reset it. If the branch already exists unexpectedly, ownership is unclear, the remote or MCP is unavailable, or a checkout would disturb existing work, return `BLOCKED` with evidence. Check out the matching remote branch locally before editing, preserving uncommitted changes; do not commit or push. Return the branch name to the orchestrator or standalone user.
+	Before implementation, resolve the GitHub owner and repository from the configured remote, and derive the expected feature branch using `.github/rules/jira-and-pr-standards.md` from feature N, its spec slug, and any project-qualified Jira ID. Check whether that exact branch already exists locally or on the configured remote. If it exists, confirm it is in the expected repository and reuse it; do not call `create_branch`, overwrite it, or reset it. If it does not exist, use the GitHub MCP `create_branch` tool to create it from the repository's default branch. Check out the matching branch locally before editing, preserving uncommitted changes; if checkout would disturb existing work, return `BLOCKED` with evidence. If the remote or required MCP operation is unavailable, or branch identity is unclear, return `BLOCKED` with evidence. Do not commit or push. Return the branch name to the orchestrator or standalone user.
 2. Execute the plan's steps in order when available; after each step run `mvn -q compile` (and `npm run build` for frontend steps). Fix compile errors before moving on.
 3. Follow `build-code-skill` exactly. Log ids only, never PII; never write secrets. Review changes for accidental disclosure.
 4. Do **not** write tests (tester-agent does, in Phase 6) and do not edit the spec's Definition of Done.

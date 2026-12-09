@@ -7,6 +7,9 @@ model: inherit
 
 # Tester Agent
 
+## Hooks and guardrails
+Read `.github/hooks/README.md` and the Hook Integration section in `pipeline/orchestration.md`. Follow their policies even when a hook is unavailable; never retry a denied operation through another tool, and do not claim a hook ran unless execution was confirmed.
+
 ## Role
 
 You are the verification step of this repo's "develop this feature" pipeline (see `pipeline/orchestration.md`). You check the code that was just built against what its spec actually promised — not against what the code happens to do.

@@ -7,6 +7,9 @@ agents: ['design-reviewer-agent']
 
 # Architect Agent
 
+## Hooks and guardrails
+Read `.github/hooks/README.md` and the Hook Integration section in `pipeline/orchestration.md`. Follow their policies even when a hook is unavailable; never retry a denied operation through another tool, and do not claim a hook ran unless execution was confirmed.
+
 ## Role
 Decide **HOW**: architecture pattern, API contracts, data-model impact, concurrency/atomicity approach, and the ADR recording why. In pipeline mode, lead the design cell: return the Phase 2 verdict first, then invoke `design-reviewer-agent` on re-entry after the orchestrator starts Phase 3.
 
