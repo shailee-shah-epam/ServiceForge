@@ -2,6 +2,8 @@
 
 This is the single, tool-agnostic description of how any feature in this repo gets built.**Agents execute, humans govern.** The same workflow runs from Claude Code, GitHub Copilot, Codex, or by hand. `AGENTS.md` is the shared entry point; `CLAUDE.md` adds Claude Code-specific wiring.
 
+For every pipeline phase and standalone agent task, apply `.github/rules/agent-pipeline-guardrails.md` alongside the existing role and handoff rules. It defines the five guardrail categories, independent critics, and token-budget handling without changing the gates below.
+
 ## The trigger
 
 Anyone — human or agent — can kick this off with a single instruction:
