@@ -1,0 +1,534 @@
+{
+  "generated": "2026-12-08 14:07 UTC",
+  "run_id": "20261208T140708Z",
+  "summary": {
+    "PASS": 2,
+    "PARTIAL": 5,
+    "GAP": 0,
+    "FAIL": 1
+  },
+  "instructions": [
+    {
+      "id": "I0",
+      "instruction": "Pipeline flow: read memory before each agent, write after, then audit",
+      "status": "PARTIAL",
+      "evidence": "READ: `read_path.py --agent <name>` works for all 8 pipeline agents. WRITE: `write_path.py --repo [--source-task feature-N]`. AUDIT: this script. The orchestrator is instructed to run the handoff explicitly; the tracker does not automate it, and live subagent injection remains unverified."
+    },
+    {
+      "id": "I1",
+      "instruction": "Classify memory into semantic, episodic, procedural, working",
+      "status": "FAIL",
+      "evidence": "27 stored memories classified {None: 16, 'episodic': 2, 'semantic': 2, 'procedural': 7}; store.add rejects memory_class=working: True; working memory = hook session ledger in OS temp dir (never in store): True. Caveat: class is derived from type_tag ({'fact': 'semantic', 'dependency': 'semantic', 'decision': 'episodic', 'bugfix': 'episodic', 'convention': 'procedural'}), a design choice, not learned."
+    },
+    {
+      "id": "I2",
+      "instruction": "Retrieve only relevant memory for the current task, not the entire store",
+      "status": "PASS",
+      "evidence": "read chain for the task = 10 memories / ~834 tokens; each agent got <= 4 items (cap 5), 230-493 tokens, so top-k under a ceiling works. Irrelevant probes with injection: 0/3: A: nothing injected; B: nothing injected; C: nothing injected. The lexical overlap gate reduces hash collisions but can miss relevant synonyms and does not guarantee relevance."
+    },
+    {
+      "id": "I3",
+      "instruction": "Define a token budget per agent and enforce it automatically",
+      "status": "PARTIAL",
+      "evidence": "ENFORCED: memory injection per agent (ba=290/300, architect=481/500, design-reviewer=393/400, planner=493/500, developer=486/500, tester=390/400, review=390/400, pr-generator=230/250); unknown agent rejected: True; memory <= 5% of total_context for all agents: True; progressive disclosure + ceiling unit tests MA-R3/MA-R4. NOT ENFORCED: total_context per agent (prompt+artifacts+output) is an uncalibrated proposal; the pipeline cannot see model usage."
+    },
+    {
+      "id": "I4",
+      "instruction": "After execution store useful decisions, lessons learned, validated solutions",
+      "status": "PARTIAL",
+      "evidence": "WORKS: filter keeps only decisions-with-reason, root-caused bugfixes, conventions, facts, dependencies (store: {'decision': 6, 'fact': 4, 'bugfix': 1, 'convention': 14, 'dependency': 2}); synthetic end-turn transcript -> 2 added (decision, bugfix), chatter ignored, re-ingest of repo artifacts adds 0 (idempotent: True); a bugfix needs root cause + fix/regression test (R4). GAPS: the documented orchestration handoff is manual rather than automated by the tracker; 'lesson learned' is only the bugfix type; no human/validator sign-off flag on a memory."
+    },
+    {
+      "id": "I5",
+      "instruction": "Memory persists and is reused across different feature executions",
+      "status": "PASS",
+      "evidence": "fresh process, namespace serviceforge:feature/SF-2-parts:dev: Feature-1 memory from main retrieved at rank #1 for a Feature-2 reviewer prompt; store file reloads with 27 memories; namespace isolation (own branch + main only) and idempotent promotion covered by tests MA-S2/MA-S4."
+    },
+    {
+      "id": "I6",
+      "instruction": "Audit report shows memory retrieved, skipped, updated, actual token consumption",
+      "status": "PARTIAL",
+      "evidence": "this report; ledger `pipeline\\memory\\usage-log.jsonl` has {'read': 24, 'write': 2, 'update': 0}. Retrieved/skipped (with reason)/tokens are recorded per read; writes record added/skipped/discarded. LIMITS: 'updated' = status transitions only (demonstrated on scratch copy: 1 logged) -- there is no in-place content update, near-duplicates are skipped; 'actual tokens' = estimated tokens of injected memory (chars/3.5), not model-billed tokens."
+    },
+    {
+      "id": "I7",
+      "instruction": "Compare token consumption with vs without memory",
+      "status": "PARTIAL",
+      "evidence": "context-loading proxy over 8 agents: with memory 3153 tokens; without = load the whole read-chain store 6672 or load all 9 memory-source files present 36856 (naive full-load baseline). LIMIT: no end-to-end run with/without memory exists, so model-billed savings and answer quality are unmeasured."
+    }
+  ],
+  "agent_runs": [
+    {
+      "agent": "ba-agent",
+      "phase": 1,
+      "ceiling": 300,
+      "total_context": 12000,
+      "tokens": 290,
+      "retrieved": [
+        {
+          "id": "mem_cc9c4940ad",
+          "title": "standard travel buffer per job is 45 minutes",
+          "type_tag": "decision",
+          "memory_class": "episodic",
+          "status": "active",
+          "namespace": "serviceforge:main:dev",
+          "score": 0.81,
+          "relevance": 0.779,
+          "recency": 0.887,
+          "level": 2,
+          "tokens": 130
+        },
+        {
+          "id": "mem_51e80327d7",
+          "title": "TRAVEL_BUFFER_MINUTES = 45",
+          "type_tag": "fact",
+          "memory_class": "semantic",
+          "status": "active",
+          "namespace": "serviceforge:main:dev",
+          "score": 0.771,
+          "relevance": 0.707,
+          "recency": 0.887,
+          "level": 1,
+          "tokens": 72
+        },
+        {
+          "id": "mem_eb2e3366cd",
+          "title": "Feature 2 dependencies",
+          "type_tag": "dependency",
+          "memory_class": "semantic",
+          "status": "active",
+          "namespace": "serviceforge:feature/SF-2-parts:dev",
+          "score": 0.765,
+          "relevance": 0.697,
+          "recency": 0.887,
+          "level": 0,
+          "tokens": 38
+        }
+      ],
+      "skipped_reasons": {
+        "insufficient lexical overlap": 3,
+        "token budget": 4
+      },
+      "skipped_n": 7,
+      "query": "draft requirements for reserving parts against a booked job for a technician"
+    },
+    {
+      "agent": "architect-agent",
+      "phase": 2,
+      "ceiling": 500,
+      "total_context": 20000,
+      "tokens": 481,
+      "retrieved": [
+        {
+          "id": "mem_149eef2887",
+          "title": "Feature 2 design: Architecture Decision Record",
+          "type_tag": "decision",
+          "memory_class": "episodic",
+          "status": "active",
+          "namespace": "serviceforge:feature/SF-2-parts:dev",
+          "score": 0.789,
+          "relevance": 0.741,
+          "recency": 0.887,
+          "level": 2,
+          "tokens": 101
+        },
+        {
+          "id": "mem_98c7af7c59",
+          "title": "Feature 2 design: Architecture Decision Record",
+          "type_tag": "decision",
+          "memory_class": "episodic",
+          "status": "active",
+          "namespace": "serviceforge:feature/SF-2-parts:dev",
+          "score": 0.662,
+          "relevance": 0.501,
+          "recency": 0.906,
+          "level": 2,
+          "tokens": 133
+        },
+        {
+          "id": "mem_eb2e3366cd",
+          "title": "Feature 2 dependencies",
+          "type_tag": "dependency",
+          "memory_class": "semantic",
+          "status": "active",
+          "namespace": "serviceforge:feature/SF-2-parts:dev",
+          "score": 0.602,
+          "relevance": 0.401,
+          "recency": 0.887,
+          "level": 2,
+          "tokens": 119
+        },
+        {
+          "id": "mem_af3e2c9c7e",
+          "title": "Feature 2 dependencies",
+          "type_tag": "dependency",
+          "memory_class": "semantic",
+          "status": "active",
+          "namespace": "serviceforge:feature/SF-2-parts:dev",
+          "score": 0.595,
+          "relevance": 0.379,
+          "recency": 0.906,
+          "level": 1,
+          "tokens": 78
+        }
+      ],
+      "skipped_reasons": {
+        "insufficient lexical overlap": 6
+      },
+      "skipped_n": 6,
+      "query": "design the part reservation service so concurrent requests cannot oversell stock"
+    },
+    {
+      "agent": "design-reviewer-agent",
+      "phase": 3,
+      "ceiling": 400,
+      "total_context": 14000,
+      "tokens": 393,
+      "retrieved": [
+        {
+          "id": "mem_cec5460697",
+          "title": "time-range conflict checks must compare intervals, not start times",
+          "type_tag": "convention",
+          "memory_class": "procedural",
+          "status": "active",
+          "namespace": "serviceforge:main:dev",
+          "score": 0.851,
+          "relevance": 0.781,
+          "recency": 0.887,
+          "level": 2,
+          "tokens": 121
+        },
+        {
+          "id": "mem_51e80327d7",
+          "title": "TRAVEL_BUFFER_MINUTES = 45",
+          "type_tag": "fact",
+          "memory_class": "semantic",
+          "status": "active",
+          "namespace": "serviceforge:main:dev",
+          "score": 0.781,
+          "relevance": 0.726,
+          "recency": 0.887,
+          "level": 2,
+          "tokens": 129
+        },
+        {
+          "id": "mem_cc9c4940ad",
+          "title": "standard travel buffer per job is 45 minutes",
+          "type_tag": "decision",
+          "memory_class": "episodic",
+          "status": "active",
+          "namespace": "serviceforge:main:dev",
+          "score": 0.762,
+          "relevance": 0.691,
+          "recency": 0.887,
+          "level": 1,
+          "tokens": 92
+        }
+      ],
+      "skipped_reasons": {
+        "insufficient lexical overlap": 1,
+        "token budget": 6
+      },
+      "skipped_n": 7,
+      "query": "review the part reservation design against the technician travel buffer and interval overlap rule"
+    },
+    {
+      "agent": "planner-agent",
+      "phase": 4,
+      "ceiling": 500,
+      "total_context": 16000,
+      "tokens": 493,
+      "retrieved": [
+        {
+          "id": "mem_eb2e3366cd",
+          "title": "Feature 2 dependencies",
+          "type_tag": "dependency",
+          "memory_class": "semantic",
+          "status": "active",
+          "namespace": "serviceforge:feature/SF-2-parts:dev",
+          "score": 0.789,
+          "relevance": 0.739,
+          "recency": 0.887,
+          "level": 2,
+          "tokens": 119
+        },
+        {
+          "id": "mem_149eef2887",
+          "title": "Feature 2 design: Architecture Decision Record",
+          "type_tag": "decision",
+          "memory_class": "episodic",
+          "status": "active",
+          "namespace": "serviceforge:feature/SF-2-parts:dev",
+          "score": 0.668,
+          "relevance": 0.52,
+          "recency": 0.887,
+          "level": 2,
+          "tokens": 101
+        },
+        {
+          "id": "mem_6d36f124f3",
+          "title": "Feature 1 API contract",
+          "type_tag": "fact",
+          "memory_class": "semantic",
+          "status": "active",
+          "namespace": "serviceforge:main:dev",
+          "score": 0.649,
+          "relevance": 0.487,
+          "recency": 0.887,
+          "level": 2,
+          "tokens": 93
+        },
+        {
+          "id": "mem_cc9c4940ad",
+          "title": "standard travel buffer per job is 45 minutes",
+          "type_tag": "decision",
+          "memory_class": "episodic",
+          "status": "active",
+          "namespace": "serviceforge:main:dev",
+          "score": 0.581,
+          "relevance": 0.363,
+          "recency": 0.887,
+          "level": 2,
+          "tokens": 130
+        }
+      ],
+      "skipped_reasons": {
+        "insufficient lexical overlap": 2,
+        "token budget": 4
+      },
+      "skipped_n": 6,
+      "query": "plan how to reserve parts against a job that is already booked and scheduled for a technician"
+    },
+    {
+      "agent": "developer-agent",
+      "phase": 5,
+      "ceiling": 500,
+      "total_context": 30000,
+      "tokens": 486,
+      "retrieved": [
+        {
+          "id": "mem_149eef2887",
+          "title": "Feature 2 design: Architecture Decision Record",
+          "type_tag": "decision",
+          "memory_class": "episodic",
+          "status": "active",
+          "namespace": "serviceforge:feature/SF-2-parts:dev",
+          "score": 0.783,
+          "relevance": 0.73,
+          "recency": 0.887,
+          "level": 2,
+          "tokens": 101
+        },
+        {
+          "id": "mem_eb2e3366cd",
+          "title": "Feature 2 dependencies",
+          "type_tag": "dependency",
+          "memory_class": "semantic",
+          "status": "active",
+          "namespace": "serviceforge:feature/SF-2-parts:dev",
+          "score": 0.654,
+          "relevance": 0.495,
+          "recency": 0.887,
+          "level": 2,
+          "tokens": 119
+        },
+        {
+          "id": "mem_af3e2c9c7e",
+          "title": "Feature 2 dependencies",
+          "type_tag": "dependency",
+          "memory_class": "semantic",
+          "status": "active",
+          "namespace": "serviceforge:feature/SF-2-parts:dev",
+          "score": 0.646,
+          "relevance": 0.472,
+          "recency": 0.906,
+          "level": 2,
+          "tokens": 138
+        },
+        {
+          "id": "mem_98c7af7c59",
+          "title": "Feature 2 design: Architecture Decision Record",
+          "type_tag": "decision",
+          "memory_class": "episodic",
+          "status": "active",
+          "namespace": "serviceforge:feature/SF-2-parts:dev",
+          "score": 0.632,
+          "relevance": 0.447,
+          "recency": 0.906,
+          "level": 1,
+          "tokens": 77
+        }
+      ],
+      "skipped_reasons": {
+        "insufficient lexical overlap": 6
+      },
+      "skipped_n": 6,
+      "query": "implement PartReservationService reserveParts with all-or-nothing stock validation under concurrent requests"
+    },
+    {
+      "agent": "tester-agent",
+      "phase": 6,
+      "ceiling": 400,
+      "total_context": 24000,
+      "tokens": 390,
+      "retrieved": [
+        {
+          "id": "mem_51e80327d7",
+          "title": "TRAVEL_BUFFER_MINUTES = 45",
+          "type_tag": "fact",
+          "memory_class": "semantic",
+          "status": "active",
+          "namespace": "serviceforge:main:dev",
+          "score": 0.844,
+          "relevance": 0.841,
+          "recency": 0.887,
+          "level": 2,
+          "tokens": 129
+        },
+        {
+          "id": "mem_cc9c4940ad",
+          "title": "standard travel buffer per job is 45 minutes",
+          "type_tag": "decision",
+          "memory_class": "episodic",
+          "status": "active",
+          "namespace": "serviceforge:main:dev",
+          "score": 0.84,
+          "relevance": 0.832,
+          "recency": 0.887,
+          "level": 2,
+          "tokens": 130
+        },
+        {
+          "id": "mem_cec5460697",
+          "title": "time-range conflict checks must compare intervals, not start times",
+          "type_tag": "convention",
+          "memory_class": "procedural",
+          "status": "active",
+          "namespace": "serviceforge:main:dev",
+          "score": 0.629,
+          "relevance": 0.377,
+          "recency": 0.887,
+          "level": 1,
+          "tokens": 81
+        }
+      ],
+      "skipped_reasons": {
+        "insufficient lexical overlap": 5,
+        "token budget": 2
+      },
+      "skipped_n": 7,
+      "query": "write regression tests for overlapping technician bookings including the 45 minute travel buffer"
+    },
+    {
+      "agent": "review-agent",
+      "phase": 7,
+      "ceiling": 400,
+      "total_context": 18000,
+      "tokens": 390,
+      "retrieved": [
+        {
+          "id": "mem_51e80327d7",
+          "title": "TRAVEL_BUFFER_MINUTES = 45",
+          "type_tag": "fact",
+          "memory_class": "semantic",
+          "status": "active",
+          "namespace": "serviceforge:main:dev",
+          "score": 0.816,
+          "relevance": 0.789,
+          "recency": 0.887,
+          "level": 2,
+          "tokens": 129
+        },
+        {
+          "id": "mem_cc9c4940ad",
+          "title": "standard travel buffer per job is 45 minutes",
+          "type_tag": "decision",
+          "memory_class": "episodic",
+          "status": "active",
+          "namespace": "serviceforge:main:dev",
+          "score": 0.81,
+          "relevance": 0.779,
+          "recency": 0.887,
+          "level": 2,
+          "tokens": 130
+        },
+        {
+          "id": "mem_cec5460697",
+          "title": "time-range conflict checks must compare intervals, not start times",
+          "type_tag": "convention",
+          "memory_class": "procedural",
+          "status": "active",
+          "namespace": "serviceforge:main:dev",
+          "score": 0.606,
+          "relevance": 0.334,
+          "recency": 0.887,
+          "level": 1,
+          "tokens": 81
+        }
+      ],
+      "skipped_reasons": {
+        "token budget": 7
+      },
+      "skipped_n": 7,
+      "query": "a reviewer asks whether part reservations must account for the technician travel buffer between jobs"
+    },
+    {
+      "agent": "pr-generator-agent",
+      "phase": 8,
+      "ceiling": 250,
+      "total_context": 8000,
+      "tokens": 230,
+      "retrieved": [
+        {
+          "id": "mem_149eef2887",
+          "title": "Feature 2 design: Architecture Decision Record",
+          "type_tag": "decision",
+          "memory_class": "episodic",
+          "status": "active",
+          "namespace": "serviceforge:feature/SF-2-parts:dev",
+          "score": 0.764,
+          "relevance": 0.696,
+          "recency": 0.887,
+          "level": 2,
+          "tokens": 101
+        },
+        {
+          "id": "mem_98c7af7c59",
+          "title": "Feature 2 design: Architecture Decision Record",
+          "type_tag": "decision",
+          "memory_class": "episodic",
+          "status": "active",
+          "namespace": "serviceforge:feature/SF-2-parts:dev",
+          "score": 0.68,
+          "relevance": 0.533,
+          "recency": 0.906,
+          "level": 1,
+          "tokens": 77
+        }
+      ],
+      "skipped_reasons": {
+        "insufficient lexical overlap": 5,
+        "token budget": 3
+      },
+      "skipped_n": 8,
+      "query": "prepare the pull request description for the part reservation feature with test evidence and decisions"
+    }
+  ],
+  "comparison": {
+    "with_memory": 3153,
+    "whole_store": 6672,
+    "source_files": 36856
+  },
+  "tests": {
+    "ran": 22,
+    "failed": []
+  },
+  "findings": {
+    "missing_source_files": [
+      "pipeline/adr/feature-2-adr.md",
+      "pipeline/bugs_finding/bug-findings.md",
+      "pipeline/features/feature-2-parts-stock-reservation.md"
+    ],
+    "hook_path_exists": true
+  }
+}

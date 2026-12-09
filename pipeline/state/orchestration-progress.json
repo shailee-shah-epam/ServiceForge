@@ -1,0 +1,77 @@
+{
+  "version": 1,
+  "features": {
+    "2": {
+      "spec": "pipeline/features/feature-2-parts-reservation.md",
+      "jira": "EPMINAI-6308",
+      "branch": "EPMINAI-6308-feature-2-parts-reservation",
+      "designRetries": 0,
+      "reviewRetries": 0,
+      "gateBaselines": {
+        "HG-1": 0,
+        "HG-2": 0,
+        "HG-3": 0
+      },
+      "phases": [
+        {
+          "name": "requirements",
+          "status": "completed",
+          "verdict": "READY",
+          "artifacts": [
+            "pipeline/features/feature-2-parts-reservation.md",
+            "pipeline/requirements/feature-2-requirements.md"
+          ]
+        },
+        {
+          "name": "design",
+          "status": "completed",
+          "verdict": "READY",
+          "artifacts": [
+            "pipeline/adr/feature-2-adr.md",
+            "pipeline/decisions/feature-2-decisions.md"
+          ]
+        },
+        {
+          "name": "design-review",
+          "status": "completed",
+          "verdict": "READY",
+          "artifacts": [
+            "pipeline/adr/feature-2-design-review.md"
+          ]
+        },
+        {
+          "name": "planning",
+          "status": "completed",
+          "verdict": "READY",
+          "artifacts": [
+            "pipeline/plans/feature-2-plan.md"
+          ]
+        },
+        {
+          "name": "implementation",
+          "status": "failed",
+          "verdict": "BLOCKED",
+          "artifacts": []
+        },
+        {
+          "name": "verification",
+          "status": "pending",
+          "verdict": null,
+          "artifacts": []
+        },
+        {
+          "name": "code-review",
+          "status": "pending",
+          "verdict": null,
+          "artifacts": []
+        },
+        {
+          "name": "pr",
+          "status": "pending",
+          "verdict": null,
+          "artifacts": []
+        }
+      ]
+    }
+  }
+}
