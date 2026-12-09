@@ -27,8 +27,18 @@ An explicitly requested pipeline always uses pipeline mode, even when one agent 
 | 4 | Planner | `planner-agent` | — | `implementation-planning`, `build-code`, `migration-safety` | `pipeline/plans/feature-N-plan.md` | READY · BLOCKED | **HG-3** always |
 | 5 | Implementation | `developer-agent` | — | `build-code`, `migration-safety` | code + spec "Artifacts" section | READY · BLOCKED | — |
 | 6 | Build + Verification | `tester-agent` | `bugfix-agent` (orchestrator-routed after FAIL) | `verification`, `build-code` on recovery | tests + `pipeline/verification/feature-N-verification.md`; after FAIL, `pipeline/bugs_finding/feature-N-bug-finding.md` | PASS · FAIL · BLOCKED | — |
-| 7 | Review | `review-agent` (sub-agent to `developer-agent`) | — | `code-review` | `pipeline/reviews/feature-N-code-review.md` | APPROVE · CHANGES-REQUIRED · NEEDS-HUMAN | **HG-4** conditional |
+| 7 | Code and Test Review | `developer-agent` | `review-agent`, `test-reviewer-agent` | `code-review` | `pipeline/reviews/feature-N-code-review.md` | APPROVE · CHANGES-REQUIRED · NEEDS-HUMAN | **HG-4** conditional |
 | 8 | PR Generator | `pr-generator-agent` | — | `pr-generation` | `pipeline/pr/feature-N-pr.md` | READY · BLOCKED | **HG-5** always |
+
+## Model Assignments
+
+Use these model assignments for the artifact author and its independent reviewer. In Copilot, the models are pinned in the corresponding `.github/agents/` definitions.
+
+| Step | Author | Model | Reviewer | Model |
+|---|---|---|---|---|
+| ADR | `architect-agent` | Claude Opus 5 | `design-reviewer-agent` | GPT-6.1 Sol |
+| Code | `developer-agent` | Claude Sonnet 5.5 | `review-agent` | GPT-5.3-Codex |
+| Tests | `tester-agent` | GPT-5.3-Codex | `test-reviewer-agent` | Claude Sonnet 5.5 |
 
 Sub-agents do not replace their phase lead or own the overall feature workflow. The named phase lead invokes assigned sub-agents, except for verification recovery, which is orchestrator-owned.
 Role files: `.claude/agents/<name>.md` (Claude Code) and `.github/agents/<name>.agent.md` (Copilot). Skills: `.claude/skills/<name>-skill/SKILL.md` and `.github/skills/<name>-skill/SKILL.md`. Cross-cutting skill: `approval-gate-skill`. Standalone bug fixing stays outside the feature pipeline; confirmed Phase 6 failures use the orchestrator-owned bugfix recovery route below.
@@ -86,9 +96,9 @@ Start only after HG-3 is approved. Before implementation, discover and reuse a u
 
 Begin after implementation completes. The tester verifies/builds/tests/smoke-tests as already specified and does not change application code. A `FAIL` returns each confirmed failure to the orchestrator, which routes them to `bugfix-agent`; after the bugfix agent resolves every confirmed failure and records `pipeline/bugs_finding/feature-N-bug-finding.md`, the orchestrator reopens Phase 6 and the tester repeats verification. Verification failures are not sent back to Phase 5. Use `BLOCKED` for unavailable infrastructure or issues that cannot safely be resolved within approved scope. Do not revise the spec to make a failing test pass.
 
-### Phase 7 — Code Review (`review-agent`, sub-agent to `developer-agent`)
+### Phase 7 — Code and Test Review (`review-agent` and `test-reviewer-agent`, sub-agents to `developer-agent`)
 
-Begin only after verification is `PASS`. The developer invokes the review agent as its sub-agent without repeating implementation. Independently review implementation fidelity, design, rules, quality, security, and verification/test changes. The reviewer is read-only on source and writes only `pipeline/reviews/feature-N-code-review.md`. `APPROVE` proceeds to PR preparation. `CHANGES-REQUIRED` returns specific findings to the developer for at most two rework attempts; each fix must pass verification before another review. Unresolved findings after the second retry request HG-4. `NEEDS-HUMAN` requests HG-4. The developer remains responsible for implementation and fixes; the reviewer does not rewrite the change.
+Begin only after verification is `PASS`. The developer invokes `review-agent` for implementation review and then `test-reviewer-agent` for test review, without repeating implementation. Each independently reviews its assigned artifacts and writes its findings to `pipeline/reviews/feature-N-code-review.md`; the test reviewer appends a distinct test-review section and must preserve existing findings. Both verdicts must be `APPROVE` to proceed. Either `CHANGES-REQUIRED` returns specific findings to the developer for at most two rework attempts; each fix must pass verification before both reviews run again. Either `NEEDS-HUMAN` requests HG-4. Unresolved findings after the second retry request HG-4. The developer remains responsible for implementation and fixes; reviewers do not rewrite the change.
 
 ### Phase 8 — PR Generator (`pr-generator-agent`)
 

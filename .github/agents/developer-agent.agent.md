@@ -2,7 +2,8 @@
 name: developer-agent
 description: Implements feature code from a specification and available design or plan, and handles requested implementation rework. Use to build a defined feature without expanding its scope.
 tools: ['read', 'search', 'edit', 'execute', 'agent', 'github/create_branch']
-agents: ['review-agent']
+agents: ['review-agent', 'test-reviewer-agent']
+model: 'Claude Sonnet 5.5'
 ---
 
 # Developer Agent

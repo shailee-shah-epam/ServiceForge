@@ -2,6 +2,7 @@
 name: design-reviewer-agent
 description: Reviews an ADR against available feature requirements, decisions and rules. Use to produce a design review with actionable findings; does not edit the ADR or application code.
 tools: ['read', 'search', 'edit', 'execute']
+model: 'GPT-6.1 Sol'
 ---
 
 # Design Reviewer Agent

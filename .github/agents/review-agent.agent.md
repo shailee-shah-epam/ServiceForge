@@ -2,6 +2,7 @@
 name: review-agent
 description: Reviews a change for correctness, requirements fidelity, quality and security using available evidence. Use to produce a code review report; does not edit source, tests or specifications.
 tools: ['read', 'search', 'execute', 'edit']
+model: 'GPT-5.3-Codex'
 ---
 
 # Review Agent

@@ -2,6 +2,7 @@
 name: tester-agent
 description: Verifies feature requirements, writes tests and the verification report, and in pipeline mode reports failed verification for orchestrator-routed bugfix-agent recovery and reruns verification afterward; tester never edits application code.
 tools: ['read', 'search', 'edit', 'execute']
+model: 'GPT-5.3-Codex'
 ---
 
 # Tester Agent
