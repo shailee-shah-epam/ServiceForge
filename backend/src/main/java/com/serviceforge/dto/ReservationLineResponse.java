@@ -2,20 +2,20 @@ package com.serviceforge.dto;
 
 public class ReservationLineResponse {
 
-    private final Long id;
+    private final Long partId;
     private final String name;
     private final String sku;
-    private final Integer quantityReserved;
+    private final Integer quantity;
 
-    public ReservationLineResponse(Long id, String name, String sku, Integer quantityReserved) {
-        this.id = id;
+    public ReservationLineResponse(Long partId, String name, String sku, Integer quantity) {
+        this.partId = partId;
         this.name = name;
         this.sku = sku;
-        this.quantityReserved = quantityReserved;
+        this.quantity = quantity;
     }
 
-    public Long getId() {
-        return id;
+    public Long getPartId() {
+        return partId;
     }
 
     public String getName() {
@@ -26,7 +26,7 @@ public class ReservationLineResponse {
         return sku;
     }
 
-    public Integer getQuantityReserved() {
-        return quantityReserved;
+    public Integer getQuantity() {
+        return quantity;
     }
 }
