@@ -139,17 +139,27 @@ class OrchestrationProgressTests(unittest.TestCase):
     def test_verification_rework_and_final_approval(self):
         files = self.standard_files()
         self.advance(5, files)
+        state_path = self.root / progress.STATE
+        state = json.loads(state_path.read_text(encoding="utf-8"))
+        state["features"]["9"]["reviewRetries"] = 1
+        state_path.write_text(json.dumps(state), encoding="utf-8")
         self.api.start("9", 6)
         self.api.finish("9", 6, "FAIL")
-        self.assertIn("rework", self.api.resume("9"))
+        self.assertIn("bugfix-agent", self.api.resume("9"))
+        with self.assertRaisesRegex(ValueError, "Missing artifacts:.*feature-9-bug-finding.md"):
+            self.api.rework("9")
+        self.write("pipeline/bugs_finding/feature-9-bug-finding.md", "## Failure and fix\n")
         self.api.rework("9")
-        self.assertRegex(self.api.resume("9"), "Phase 5.*ready")
-        self.api.start("9", 5)
-        self.api.finish("9", 5, "READY", files[6])
+        self.assertRegex(self.api.resume("9"), "Phase 6.*ready")
+        state = json.loads(state_path.read_text(encoding="utf-8"))
+        self.assertEqual(state["features"]["9"]["reviewRetries"], 1)
         self.api.start("9", 6)
         with self.assertRaisesRegex(ValueError, "test files"):
             self.api.finish("9", 6, "PASS")
         self.api.finish("9", 6, "PASS", files[9])
+        state = json.loads((self.root / progress.STATE).read_text(encoding="utf-8"))
+        self.assertIn("pipeline/bugs_finding/feature-9-bug-finding.md",
+                  state["features"]["9"]["phases"][5]["artifacts"])
         self.api.start("9", 7)
         self.api.finish("9", 7, "APPROVE")
         self.api.start("9", 8)

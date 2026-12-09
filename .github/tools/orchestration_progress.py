@@ -209,6 +209,8 @@ class Tracker:
             raise ValueError(f"Invalid verdict {verdict}")
         if verdict == SUCCESS[index]:
             phase["artifacts"] = self._required(item, feature_id, index, extras)
+            if index == 5:
+                phase["artifacts"].extend(item.get("verificationBugfixReports", []))
             phase["status"] = "completed"
             gate = {0: "HG-1", 3: "HG-3", 7: "HG-5"}.get(index)
             if gate:
@@ -223,6 +225,7 @@ class Tracker:
                 if not self._file_exists(report):
                     raise ValueError(f"Missing artifacts: {report}")
                 phase["artifacts"] = [report]
+                item["verificationBugfixPending"] = True
             phase["status"] = "failed"
             if index == 2 and verdict in ("REFINE", "NEEDS-HUMAN"):
                 item["gateBaselines"]["HG-2"] = len(self._gate_rows(feature_id, "HG-2"))
@@ -248,8 +251,16 @@ class Tracker:
             item["reviewRetries"] += 1
             self._reset_from(item, 4)
         elif verification["status"] == "failed" and verification["verdict"] == "FAIL":
-            item["reviewRetries"] = 0
-            self._reset_from(item, 4)
+            if not item.get("verificationBugfixPending"):
+                raise ValueError("Verification FAIL is not awaiting bugfix recovery")
+            report = f"pipeline/bugs_finding/feature-{feature_id}-bug-finding.md"
+            if not self._file_exists(report):
+                raise ValueError(f"Missing artifacts: {report}")
+            verification.update(status="ready", verdict=None, artifacts=[])
+            bugfix_reports = item.setdefault("verificationBugfixReports", [])
+            if report not in bugfix_reports:
+                bugfix_reports.append(report)
+            item["verificationBugfixPending"] = False
         else:
             raise ValueError("Rework requires CHANGES-REQUIRED or verification FAIL")
         self._save(state)
@@ -309,7 +320,10 @@ class Tracker:
             return ("BLOCKED: design retry limit reached; request HG-2" if item["designRetries"] >= 2
                     else "Run rework to return findings to the architect")
         if index == 5 and phase["verdict"] == "FAIL":
-            return "Run rework to return to the developer"
+            if item.get("verificationBugfixPending"):
+                return ("Route verification failures to bugfix-agent; after the feature bug-finding "
+                        "report is written, run rework and rerun Phase 6")
+            return "Run rework to rerun Phase 6 after bugfix recovery"
         return f"Phase {index + 1} ({phase['name']}): {phase['status']}; use start to resume"
 
 

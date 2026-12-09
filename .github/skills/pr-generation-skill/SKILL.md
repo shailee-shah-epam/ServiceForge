@@ -1,6 +1,6 @@
 ---
 name: pr-generation-skill
-description: Use to produce the customer-standard pull request description with Jira linkage, CODEOWNERS reviewers, and a structured body at pipeline/pr/feature-N-pr.md (Phase 8). Primary skill of pr-generator-agent.
+description: Use to draft the customer-standard pull request description and publish it through GitHub MCP after HG-5 approval. Primary skill of pr-generator-agent.
 ---
 
 # PR Generation Skill
@@ -47,8 +47,12 @@ description: Use to produce the customer-standard pull request description with 
 ## Approvals
 <copy of the approvals log table>
 ```
-5. Do **not** run `git push` or `gh pr create`. Pipeline shipping is the orchestrator's job after HG-5; a standalone draft does not authorize shipping.
+5. Return the draft path, title, repository, base and head branches, CODEOWNERS reviewers, and SHA-256 digest to the orchestrator. Do not push or create a PR during drafting. A standalone draft does not authorize publication.
+
+## Publish after HG-5
+Only on a separate pipeline invocation after the orchestrator records and verifies a fresh HG-5 approval, read the publication snapshot described in `pipeline/orchestration.md`. Verify the draft's SHA-256, title, repository, branches and reviewed remote head match the snapshot; confirm Phase 8 and verification/review prerequisites still hold. The snapshot must precede the fresh approval and match its gate baseline. Do not edit the approved draft, even to update its HG-5 checkbox: the published body must be the exact approved file contents.
+
+Use GitHub MCP to check for an existing PR with that head and base. If one already matches the approved title and body, return its URL; otherwise stop for human resolution. If there is none, use the GitHub MCP create-pull-request tool with the approved title and exact draft as the body. Request only CODEOWNERS-derived reviewers if the server supports reviewer requests, and report any not requested. If MCP is unavailable, the remote head is missing or differs from the verified changes, any approval or snapshot evidence is invalid, or the creation outcome is uncertain, return `BLOCKED`; check for an existing PR before retrying. Do not commit, push, use `gh pr create`, or update an existing PR.
 
 ## Handoff
-`Verdict: READY | BLOCKED`, plus the exact `gh pr create --title "..." --body-file pipeline/pr/feature-N-pr.md --reviewer ...` command the orchestrator will run after HG-5. Leave HG-5 unchecked until its decision is recorded.
-```
+Draft: `Verdict: READY | BLOCKED` and the handoff details above. Leave HG-5 unchecked in the draft; the separate approval record is authoritative. Publication: `PUBLISHED` with the PR URL and reviewer results, or `BLOCKED` with the reason.
