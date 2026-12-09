@@ -20,6 +20,13 @@ def add(id_, level, requirement, status, evidence):
 # 1. unit tests carry requirement IDs in their docstrings -> map them
 test_file = os.path.join(mp, 'test', 'memory_test.py')
 t = subprocess.run([sys.executable, test_file, '-v'], cwd=mp, capture_output=True, text=True)
+add('MA-T1', 'MUST', 'Complete memory regression suite passes', 'PASS' if t.returncode == 0 else 'FAIL',
+    t.stderr.strip().split('\n')[-1] if t.stderr.strip() else 'test runner produced no result')
+report_tests = subprocess.run([sys.executable, os.path.join(mp, 'test', 'report_test.py'), '-v'],
+                              cwd=mp, capture_output=True, text=True)
+add('MA-A1', 'MUST', 'Readable usage, comparable estimates, single canonical audit, and saved-publication completion checks',
+    'PASS' if report_tests.returncode == 0 else 'FAIL', report_tests.stderr.strip().split('\n')[-1]
+    if report_tests.stderr.strip() else 'test runner produced no result')
 by_id = {}
 for m in re.finditer(r'^(test_\S+) \([^)]*\)\n(.*?)\s+\.\.\. (ok|FAIL|ERROR)$', t.stderr, re.M):
     name, doc, outcome = m.group(1), m.group(2).strip(), m.group(3)
@@ -36,6 +43,8 @@ def from_tests(id_, level, req):
 
 
 import config as cfg
+from lifecycle import report as usage_report, write_audit
+import ledger
 from read_path import build_query
 import store
 from tokens import estimate
@@ -114,11 +123,27 @@ add('MA-E1', 'MUST', 'Isolated round trip: prior decision retrieved for a simula
 # 3. design items that are NOT built -- reported, not hidden
 add('MA-C1', 'SHOULD', 'Hierarchical consolidation (episode -> feature summary -> repo lesson) when a namespace grows', 'NOT BUILT', 'summaries and duplicate suppression exist; automatic hierarchical consolidation is not implemented')
 add('MA-V1', 'SHOULD', 'Real embedding model + vector DB (pgvector)', 'DEVIATION', f'{cfg.EMBEDDER}: signed feature hashing of stems + trigrams; lexical BM25 carries most of the relevance signal; synonyms are not matched')
-add('MA-K1', 'SHOULD', 'Model-accurate token counting', 'DEVIATION', f'chars/{cfg.CHARS_PER_TOKEN} estimator (conservative: over-counts typical English ~4 chars/token); not the Claude tokenizer')
+add('MA-K1', 'SHOULD', 'Model-accurate token counting', 'DEVIATION', f'ceil(characters/{cfg.CHARS_PER_TOKEN}) of the complete rendered block; approximation, not a model tokenizer or provider usage')
 add('MA-D1', 'SHOULD', 'Diversity re-ranking (MMR) so near-restatements do not use up the budget', 'NOT BUILT', 'observed: the 45-minute decision and the TRAVEL_BUFFER_MINUTES fact restate each other and can both be injected')
 add('MA-G1', 'COULD', 'Graph store for dependency edges', 'NOT BUILT', 'dependencies use typed records and source pointers; no graph store is integrated')
 add('MA-O1', 'SHOULD', 'Subagent memory context delivery', 'PARTIAL', 'tracker start returns bounded context; the orchestrator must forward it to the agent; live host delivery is not verified')
 add('MA-L1', 'SHOULD', 'Both hooks exercised inside a live Claude Code session', 'NOT DONE', 'hooks were run with simulated stdin only (no Claude Code CLI in this environment)')
+
+ledger_file = ledger.path()
+try:
+    with open(ledger_file, 'rb') as file:
+        before = file.read()
+    events = [json.loads(line) for line in before.splitlines() if line.strip()]
+    usage_report()
+    with open(ledger_file, 'rb') as file:
+        preserved = file.read() == before
+    live_reads = [event for event in events if event.get('kind') == 'read' and event.get('source', 'live') == 'live']
+    feature_reads = [event for event in live_reads if event.get('feature') == 2]
+    add('MA-A2', 'MUST', 'Usage refresh preserves historical ledger bytes and events', 'PASS' if preserved else 'FAIL',
+        f'{len(events)} ledger events; {len(live_reads)} live reads, including {len(feature_reads)} Feature 2 reads; '
+        'test/demo source flags retained and filtered from usage; ledger bytes unchanged: ' + str(preserved))
+except (OSError, ValueError) as error:
+    add('MA-A2', 'MUST', 'Usage refresh preserves historical ledger bytes and events', 'FAIL', str(error))
 
 summary = {}
 for r in results:
@@ -127,10 +152,7 @@ table = ['| ID | Level | Requirement | Result | Evidence |', '|---|---|---|---|-
 for r in results:
     table.append(f"| {r['id']} | {r['level']} | {r['requirement']} | **{r['status']}** | {r['evidence'].replace('|', '/')} |")
 markdown = '\n'.join(table) + '\n\n' + '   '.join(f'{k}: {v}' for k, v in summary.items()) + '\n'
-report_dir = os.path.dirname(os.path.abspath(cfg.STORE_PATH))
-os.makedirs(report_dir, exist_ok=True)
-with open(os.path.join(report_dir, 'memory-audit-report.md'), 'w', encoding='utf8') as report:
-    report.write('# Memory Audit Report\n\n' + markdown)
+write_audit('# Memory Audit Report\n\nValidation of current code and configured store; this report alone is not evidence that a feature pipeline completed.\n\n' + markdown)
 if '--json' in sys.argv:
     print(json.dumps({'summary': summary, 'results': results}, indent=2))
 else:

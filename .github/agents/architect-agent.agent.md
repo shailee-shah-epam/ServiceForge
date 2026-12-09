@@ -3,6 +3,7 @@ name: architect-agent
 description: Designs architecture, API contracts, data-model impacts and technical decisions from feature inputs. Use to produce or refine an ADR and decision records; does not write application code.
 tools: ['read', 'search', 'edit', 'execute', 'agent']
 agents: ['design-reviewer-agent']
+model: 'Claude Opus 5'
 ---
 
 # Architect Agent

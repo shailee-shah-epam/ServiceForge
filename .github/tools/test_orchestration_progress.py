@@ -1,9 +1,11 @@
 import contextlib
+import hashlib
 import io
 import json
 import os
 import tempfile
 import unittest
+from datetime import datetime, timezone
 from pathlib import Path
 from unittest.mock import patch
 
@@ -68,6 +70,15 @@ class OrchestrationProgressTests(unittest.TestCase):
         self.api.start("9", 2)
         self.assertRegex(self.api.resume("9"), "Phase 2.*in_progress")
 
+    def test_existing_feature_bugfix_checkpoint_is_initialized_idempotently(self):
+        state = self.api._load()
+        del state["features"]["9"]["bugfix"]
+        state["features"]["9"]["verificationBugfixPending"] = True
+        self.api._save(state)
+        self.api.ensure_bugfix("9")
+        self.api.ensure_bugfix("9")
+        self.assertEqual(self.api._load()["features"]["9"]["bugfix"]["status"], "ready")
+
     def test_persistent_developer_retry_limit(self):
         files = self.standard_files()
         self.advance(6, files)
@@ -109,6 +120,26 @@ class OrchestrationProgressTests(unittest.TestCase):
         self.api.resolve("9", 7)
         self.assertRegex(self.api.resume("9"), "Phase 8.*ready")
 
+    def test_review_retry_preserves_implementation_and_verification_artifacts(self):
+        files = self.standard_files()
+        self.advance(6, files)
+        self.api.start("9", 7)
+        self.api.finish("9", 7, "CHANGES-REQUIRED")
+        self.api.rework("9")
+        new_code = "backend/src/main/Retry.java"
+        new_test = "backend/src/test/RetryTest.java"
+        self.write(new_code)
+        self.write(new_test)
+        self.api.start("9", 5)
+        self.api.finish("9", 5, "READY", new_code)
+        self.api.start("9", 6)
+        self.api.finish("9", 6, "PASS", new_test)
+        item = self.api._feature(self.api._load(), "9")
+        self.assertIn(files[6], item["phases"][4]["artifacts"])
+        self.assertIn(new_code, item["phases"][4]["artifacts"])
+        self.assertIn(files[9], item["phases"][5]["artifacts"])
+        self.assertIn(new_test, item["phases"][5]["artifacts"])
+
     def test_design_refinement_and_rejection(self):
         files = self.standard_files()
         self.advance(2, files)
@@ -146,9 +177,14 @@ class OrchestrationProgressTests(unittest.TestCase):
         self.api.start("9", 6)
         self.api.finish("9", 6, "FAIL")
         self.assertIn("bugfix-agent", self.api.resume("9"))
-        with self.assertRaisesRegex(ValueError, "Missing artifacts:.*feature-9-bug-finding.md"):
+        with self.assertRaisesRegex(ValueError, "Bugfix must be completed"):
             self.api.rework("9")
+        self.api.start_bugfix("9")
+        self.assertIn("in_progress", self.api.resume("9"))
+        with self.assertRaisesRegex(ValueError, "Missing artifacts:.*feature-9-bug-finding.md"):
+            self.api.finish_bugfix("9", "READY", files[6], files[9])
         self.write("pipeline/bugs_finding/feature-9-bug-finding.md", "## Failure and fix\n")
+        self.api.finish_bugfix("9", "READY", files[6], files[9])
         self.api.rework("9")
         self.assertRegex(self.api.resume("9"), "Phase 6.*ready")
         state = json.loads(state_path.read_text(encoding="utf-8"))
@@ -165,8 +201,43 @@ class OrchestrationProgressTests(unittest.TestCase):
         self.api.start("9", 8)
         self.api.finish("9", 8, "READY")
         self.assertIn("awaiting HG-5", self.api.resume("9"))
-        self.write("pipeline/approvals/feature-9-approvals.md", "| HG-1 | APPROVED |\n| HG-3 | APPROVED |\n| HG-5 | APPROVED |")
-        self.assertIn("HG-5 approved", self.api.resume("9"))
+        url = "https://github.com/example/repo/pull/42"
+        with self.assertRaisesRegex(ValueError, "HG-5"):
+            self.api.publish("9", url)
+        with self.assertRaisesRegex(ValueError, "snapshot is missing"):
+            self.api.record_approval("9", "HG-5", "APPROVED")
+        self.write("pipeline/state/feature-9-hg5-publication.json", json.dumps({
+            "feature": 9, "draft_path": files[10], "repository": "example/repo",
+            "draft_sha256": hashlib.sha256((self.root / files[10]).read_bytes()).hexdigest(),
+            "tracker_hg5_baseline": {"HG-5": 0}, "title": "Test", "base": "main", "head": "feature-9",
+            "prepared_sha": "a" * 40, "reviewers": [],
+            "utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        }))
+        self.api.record_approval("9", "HG-5", "APPROVED")
+        self.assertIn("publish PR", self.api.resume("9"))
+        self.write(files[10], "changed draft")
+        with self.assertRaisesRegex(ValueError, "snapshot"):
+            self.api.publish("9", url)
+        self.write(files[10], "## Artifacts")
+        with self.assertRaisesRegex(ValueError, "GitHub PR URL"):
+            self.api.publish("9", "https://github.com/other/repo/pull/42")
+        self.assertFalse((self.root / 'pipeline/memory/memory-audit-report.md').exists())
+        with patch.object(self.api, '_memory') as memory, patch.object(self.api, '_save', side_effect=OSError('save failed')):
+            with self.assertRaisesRegex(OSError, 'save failed'):
+                self.api.publish('9', url)
+            memory.assert_not_called()
+
+        def completed(action, feature, phase, query=''):
+            self.assertEqual((action, feature, phase), ('complete', '9', 8))
+            saved = self.api._load()['features']['9']['phases'][7]
+            self.assertEqual(saved['status'], 'completed')
+            self.assertEqual(saved['publicationUrl'], url)
+            return ''
+
+        with patch.object(self.api, '_memory', side_effect=completed) as memory:
+            self.api.publish("9", url)
+            memory.assert_called_once_with('complete', '9', 8)
+        self.assertIn("PR published", self.api.resume("9"))
 
     def test_stale_approval_and_missing_artifact(self):
         self.write("pipeline/features/feature-9-test.md")
