@@ -11,5 +11,5 @@ ServiceForge handles customer names, contact details, and (eventually) payment d
 - Review agents treat a PII log line or hard-coded secret as a **BLOCKER**, never a nit.
 
 ## Enforcement
-- Claude Code: `prompt-guard.js` (prompts), `write-guard.js` (files and log lines), and `destructive-guard.js`/permissions (`.env`, key files are unreadable).
-- Copilot / Codex: no hooks — the review-agent checks this rule on every change.
+- Copilot: `.github/hooks/guard.py` denies secrets and PII-in-log-lines in file writes (GR-O1, GR-O2), asks on other real PII (GR-O3), and screens prompts (GR-O5), where the host runs the hook. Secret and credential files are unreadable and unwritable (GR-S2).
+- Every host: the review-agent checks this rule on every change; a PII log line or hard-coded secret is a BLOCKER.

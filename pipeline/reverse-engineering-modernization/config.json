@@ -1,0 +1,36 @@
+{
+ "repo_root": "../..",
+ "source_roots": [
+  "backend",
+  "frontend"
+ ],
+ "target_root": "target_root",
+ "exclude_dirs": [
+  "node_modules",
+  "target",
+  "bin",
+  "obj",
+  "build",
+  "dist",
+  "__pycache__",
+  ".git",
+  ".venv",
+  "venv",
+  ".idea",
+  ".vscode",
+  ".gradle",
+  ".mvn",
+  ".angular",
+  "coverage",
+  "out-tsc",
+  ".nx",
+  ".cache"
+ ],
+ "exclude_files": [
+  "package-lock.json",
+  "yarn.lock",
+  "pnpm-lock.yaml"
+ ],
+ "agents_dir": ".github/agents/reverse-engineering-modernization",
+ "skills_dir": ".github/skills"
+}

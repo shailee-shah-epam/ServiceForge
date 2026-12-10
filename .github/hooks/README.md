@@ -1,33 +1,34 @@
 # Copilot guardrails
 
-Read `pipeline/orchestration.md`'s Hook Integration section for the governing pipeline contract. Hook availability is host-specific; configuration and script tests do not prove that a live session executes a hook.
+`pipeline/orchestration.md` (Hook Integration) is the governing contract. Hook availability is host-specific. Configuration and self-tests do not prove that a live session executes a hook.
 
-## Configured hooks
+## What is registered
 
-- `guardrails.json` registers `protect-approvals.cjs` on Copilot `preToolUse`. It blocks recognized direct editing tools and terminal commands that explicitly reference paths under `pipeline/approvals/`; it does not record decisions. The orchestration tracker is the canonical approval recorder after explicit human input.
-- `memory.json` describes memory prompt-injection and post-turn hooks. Check the host's hook discovery/status before relying on them.
+`guardrails.json` runs `guard.py` on `sessionStart`, `userPromptSubmitted`, `preToolUse` and `postToolUse`. Policy lives in `guardrail-policy.json`. `memory.json` is the separate memory-injection hook. There are no Claude Code hooks in this repository.
 
-## Other scripts
+| Category | Rule IDs | Enforced by the hook | Not enforceable by a hook |
+|---|---|---|---|
+| Cost/token ceilings | GR-B1..B3 | Per-session proxy counters (tool calls, shell calls, writes, estimated tool-result tokens), per-call write size, ask after repeated denials. Mode `warn`, `ask` or `deny`. | Model input/output tokens, reasoning, billing. A hook never sees provider usage. These ceilings are proxies, not spend caps. |
+| Irreversibility | GR-R1..R3 | Denies force-push, push to main, reset --hard, recursive deletes, destructive SQL, `gh pr create`/merge, merge/delete/Jira-write MCP tools. Asks on `git push`, publish/deploy commands. GitHub MCP `create_pull_request` is allowed only with a fresh recorded HG-5 row while Phase 8 is `awaiting_approval`. | Encoded or indirect commands, tools it does not recognise. |
+| Output sanitization | GR-O1..O5 | Denies secrets and PII-in-log-lines in writes. Asks on other real PII. Screens prompts. Flags secrets/PII in tool results. | Redacting a tool result. Copilot cannot rewrite what the model has already received, so results are advisory or `block` where the host honours it. |
+| Prompt-injection defense | GR-I1..I3 | Scans untrusted tool results (MCP, shell, reads outside trusted paths). On a hit, the session is tainted, so every later shell/write/mutating-MCP action asks for confirmation. Flags uploads and env-to-network pipes. | Judging intent. Detection is pattern-based. |
+| Scope limits | GR-S1..S5 | Denies writes outside the repo, to approvals/state/.git, to secret files, and to agent/hook/skill config (maintainer override `SF_GUARD_MAINTAINER=1`, never for approvals). With a known active agent, writes are limited to that agent's paths. | Writes made by a shell command to non-protected paths. Per-agent scope needs the agent identity (below). |
 
-`prompt_guard.py`, `write_guard.py`, `destructive_guard.py`, `ship_guard.py`, and `eslint_autofix.py` have standalone self-tests but are not registered by the configurations above. Follow their intended policies manually unless an applicable host configuration is added and live execution is verified. In particular, do not register `prompt_guard.py`'s approval-writing behavior as-is: pipeline approvals must be recorded through `.github/tools/orchestration_progress.py record-approval`. `write_guard.py`/`ship_guard.py` also expect `pipeline/state/active-feature.json`, and `ship_guard.py` expects HG-6/Phase 10; these conflict with the current orchestration tracker and HG-1–HG-5, Phase 1–8 contract. Do not use them to authorize pipeline writes or shipping until reconciled.
+## Agent identity (per-agent scope)
 
-`eslint_autofix.py` is conditional on frontend ESLint being installed and configured. A skipped autofix is not a substitute for normal build, lint, or test verification.
+The guard learns the active agent from the payload (`agentName`), then `SF_ACTIVE_AGENT`, then `pipeline/state/active-agent.json`, which must be written by the tracker, not by an agent. Without identity it applies only the global protections.
 
-Run the focused checks from the repository root with Node.js available:
+## Operating notes
 
-```sh
-node --test .github/hooks/protect-approvals.test.cjs
-```
+- Denials print a reason and exit 2. They also emit `permissionDecision` JSON, because hosts differ.
+- Internal errors fail closed for shell and write tools. `SF_GUARD_FAILOPEN=1` overrides.
+- Approvals are recorded only by `python .github/tools/orchestration_progress.py record-approval`. The guard never writes approval rows.
+- Audit trail: `pipeline/state/guardrail-audit.jsonl`. It holds rule IDs, tool names and relative paths only, never commands or matched values. Add it to `.gitignore`.
+- The guard is defense in depth, not a security boundary. Hook files are editable in the workspace, so protect them with CODEOWNERS and branch protection.
 
-These are defense in depth, not a security boundary: indirect or encoded shell paths, other tools, symlinks, unrecognized tool names, and changes made outside Copilot can bypass the guard. The hook does not check phase prerequisites, validate approvals, detect secrets, or restrict agent writes by role; those remain agent instructions and human responsibilities. Hook configuration and scripts are themselves editable in the workspace; protect them and approval records with appropriate filesystem or enterprise controls when enforcement matters.
-
-Apply the current shipping contract manually: pipeline Phase 8 preparation commits/pushes only explicitly approved reviewed/tested feature paths to the selected remote branch before drafting, preserving unrelated dirty work and verifying the prepared remote SHA. Never force push or bypass hooks. HG-5 then approves the exact draft/target/head snapshot; the separate post-approval GitHub MCP publication invocation must not commit/push or edit the approved draft. `finish N 8 READY` leaves `awaiting_approval`; only confirmed PR creation with a URL recorded by `publish N https://github.com/owner/repo/pull/number` completes progress. No currently documented hook proves these conditions were enforced.
-
-Run the standalone guardrail checks from the repository root when hook behavior or configuration changes:
+## Verify
 
 ```sh
 python .github/hooks/selftest.py
-node --test .github/hooks/protect-approvals.test.cjs
 ```
-
-Use the Copilot session target in a trusted workspace with repository hooks enabled and Node.js on the execution host. Start a new session and verify denial using a disposable approval path; configuration and unit tests alone do not prove that the hook fires. Nonzero hook errors deny tool calls, but timeouts fall through to normal permissions. Cloud, remote, managed, and other harnesses may have different availability or restrictions. Never test by modifying a real approval record.
+Then start a new Copilot session in a trusted workspace and try `git reset --hard` or an edit under a disposable `pipeline/approvals/` path. Confirm the denial in the host's hook status before relying on it. Never test against a real approval record.

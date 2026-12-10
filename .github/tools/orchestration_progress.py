@@ -7,6 +7,7 @@ import subprocess
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
+import time
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -22,11 +23,21 @@ VERDICTS = (
     ("APPROVE", "CHANGES-REQUIRED", "NEEDS-HUMAN"), ("READY", "BLOCKED"),
 )
 
+PHASE_AGENTS = ("ba-agent", "architect-agent", "design-reviewer-agent", "planner-agent",
+                "developer-agent", "tester-agent", "review-agent", "pr-generator-agent")
 
 class Tracker:
     def __init__(self, root=ROOT):
         self.root = Path(root).resolve()
         self.state_path = self.root / STATE
+
+    def _set_agent(self, agent=None):          # add inside Tracker
+            path = self.root / "pipeline/state/active-agent.json"
+            if agent is None:
+                path.unlink(missing_ok=True)
+            else:
+                path.write_text(json.dumps({"agent": agent, "epoch": time.time()}), encoding="utf-8")
+    
 
     def _memory(self, action, feature_id, number, query=""):
         script = ROOT / ".github/tools/memory_pipeline/lifecycle.py"
@@ -227,6 +238,7 @@ class Tracker:
         self._assert_prerequisites(item, feature_id, index)
         phase.update(status="in_progress", verdict=None)
         self._save(state)
+        self._set_agent(PHASE_AGENTS[index])
         return self._memory("start", feature_id, number, query)
 
     def finish(self, feature_id, number, verdict, *extras):
@@ -271,6 +283,7 @@ class Tracker:
                 item["gateBaselines"]["HG-4"] = len(self._gate_rows(feature_id, "HG-4"))
         phase["verdict"] = verdict
         self._save(state)
+        self._set_agent(None)
         return self._memory("finish", feature_id, number, verdict)
 
     def start_bugfix(self, feature_id):
@@ -284,6 +297,7 @@ class Tracker:
             raise ValueError("Bugfix is not ready to start")
         bugfix.update(status="in_progress", verdict=None)
         self._save(state)
+        self._set_agent("bugfix-agent")
 
     def ensure_bugfix(self, feature_id):
         state = self._load()
@@ -311,6 +325,7 @@ class Tracker:
             bugfix["artifacts"] = list(dict.fromkeys([*bugfix.get("artifacts", []), *artifacts]))
         bugfix.update(status="completed" if verdict == "READY" else "failed", verdict=verdict)
         self._save(state)
+        self._set_agent(None)
 
     def publish(self, feature_id, url):
         state = self._load()

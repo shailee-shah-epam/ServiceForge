@@ -30,7 +30,15 @@ This rule applies to pipeline execution and standalone agent work. The five cate
 ## Waste reduction and budget enforcement
 
 - Reduce waste by passing only relevant source excerpts and required handoff evidence, avoiding repeated full-file or tool-output dumps, using bounded searches and responses, and reusing verified artifacts. Delegate a critic when its independent review adds value; do not use repeated agents to manufacture consensus. Do not omit mandatory artifacts or the tracker-provided memory block.
-- Before work with a specified budget, establish its scope (call, phase, or feature), token and/or monetary limit, currency, measurement source, warning threshold, and treatment of retries and parallel calls. The orchestrator coordinates the feature budget; standalone agents apply their own task budget. No default spending cap is implied by this rule.
+- Before work with a specified budget, establish its scope (call, phase, or feature), token and/or monetary limit, currency, measurement source, warning threshold, and treatment of retries and parallel calls. The orchestrator coordinates the feature budget; standalone agents apply their own task budget. .github/hooks/guardrail-policy.json supplies uncalibrated proxy ceilings (tool calls, writes, estimated tool-result tokens). They are not token or monetary caps.
 - Before each call, compare cumulative measured usage plus the projected maximum for that call and reserved mandatory work with the remaining budget. At the agreed warning threshold, report remaining budget and reduce optional work. For a hard limit, do not start a call that could exceed the remaining allowance; stop and request an explicit budget increase or revised scope. Reserve parallel calls against the same shared allowance before dispatch.
 - If a hard limit is requested but trustworthy usage, pricing, call limits, or shared accounting are unavailable, stop before unbounded calls and report that the limit cannot be enforced. An estimate can inform planning but cannot guarantee a hard cap. If no hard limit was requested, report uncertainty and apply available advisory limits.
-- Reconcile estimates against provider-reported usage when available, including failed calls and retries; keep aggregate, non-sensitive usage records with source and uncertainty. Existing memory ceilings in `pipeline/memory/memory-architecture.md` limit estimated injected memory only, not total context, provider tokens, or spend. The current repository does not provide comprehensive host-side token or cost enforcement; hook configuration and tests do not establish live enforcement.
+- Reconcile estimates against provider-reported usage when available, including failed calls and retries; keep aggregate, non-sensitive usage records with source and uncertainty. Existing memory ceilings in `pipeline/memory/memory-architecture.md` limit estimated injected memory only, not total context, provider tokens, or spend. The hook enforces only the proxy ceilings above. It cannot see provider token usage or spend, and hook configuration and tests do not establish live enforcement.
+## Hook enforcement map
+| Category | Hook rule IDs |
+|---|---|
+| Input (prompt-injection defense) | GR-I1, GR-I2, GR-I3 |
+| Output | GR-O1..O5 |
+| Tool and action (irreversibility, scope) | GR-R1..R3, GR-S1..S5 |
+| Data and privacy | GR-O1..O5, GR-S2 |
+| Resource and budget | GR-B1..B3 |

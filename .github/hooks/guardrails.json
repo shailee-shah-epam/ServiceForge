@@ -1,12 +1,17 @@
 {
   "version": 1,
   "hooks": {
+    "sessionStart": [
+      { "type": "command", "bash": "python3 .github/hooks/guard.py session", "powershell": "python .github/hooks/guard.py session", "timeoutSec": 10 }
+    ],
+    "userPromptSubmitted": [
+      { "type": "command", "bash": "python3 .github/hooks/guard.py prompt", "powershell": "python .github/hooks/guard.py prompt", "timeoutSec": 10 }
+    ],
     "preToolUse": [
-      {
-        "type": "command",
-        "command": "python .github/hooks/protect-approvals.py",
-        "timeoutSec": 10
-      }
+      { "type": "command", "bash": "python3 .github/hooks/guard.py pre", "powershell": "python .github/hooks/guard.py pre", "timeoutSec": 10 }
+    ],
+    "postToolUse": [
+      { "type": "command", "bash": "python3 .github/hooks/guard.py post", "powershell": "python .github/hooks/guard.py post", "timeoutSec": 10 }
     ]
   }
 }

@@ -28,7 +28,7 @@ Endpoint | Method | Request | Success status + body | Error statuses (400/404) +
 Model changes, seed-data changes, consumers to grep (migration-safety-skill). "None" if none.
 
 ## 5. Hooks & guardrails touched
-Which hooks/rules will fire (secrets, PII logging, destructive commands, ESLint on frontend files, HG-3) and anything the developer must do to satisfy them (e.g. "log jobId only").
+Which guardrail rule IDs (GR-R, GR-O, GR-I, GR-S, GR-B) apply to the files, commands, and tools this feature uses, and what the developer must do to satisfy them (for example: log jobId only, stay within the agent's write scope, expect a confirmation on git push).
 
 ## 6. Test plan (tests are written by tester-agent in Phase 6)
 Table: Definition-of-Done item / AC → test type (unit service, controller, concurrency, frontend) → key inputs → expected result. Include every edge case from the requirements.
