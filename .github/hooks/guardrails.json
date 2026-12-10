@@ -4,7 +4,7 @@
     "preToolUse": [
       {
         "type": "command",
-        "command": "node .github/hooks/protect-approvals.cjs",
+        "command": "python .github/hooks/protect-approvals.py",
         "timeoutSec": 10
       }
     ]

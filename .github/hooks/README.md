@@ -21,6 +21,8 @@ node --test .github/hooks/protect-approvals.test.cjs
 
 These are defense in depth, not a security boundary: indirect or encoded shell paths, other tools, symlinks, unrecognized tool names, and changes made outside Copilot can bypass the guard. The hook does not check phase prerequisites, validate approvals, detect secrets, or restrict agent writes by role; those remain agent instructions and human responsibilities. Hook configuration and scripts are themselves editable in the workspace; protect them and approval records with appropriate filesystem or enterprise controls when enforcement matters.
 
+Apply the current shipping contract manually: pipeline Phase 8 preparation commits/pushes only explicitly approved reviewed/tested feature paths to the selected remote branch before drafting, preserving unrelated dirty work and verifying the prepared remote SHA. Never force push or bypass hooks. HG-5 then approves the exact draft/target/head snapshot; the separate post-approval GitHub MCP publication invocation must not commit/push or edit the approved draft. `finish N 8 READY` leaves `awaiting_approval`; only confirmed PR creation with a URL recorded by `publish N https://github.com/owner/repo/pull/number` completes progress. No currently documented hook proves these conditions were enforced.
+
 Run the standalone guardrail checks from the repository root when hook behavior or configuration changes:
 
 ```sh
