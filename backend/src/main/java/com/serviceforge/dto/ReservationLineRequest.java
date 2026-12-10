@@ -1,30 +1,35 @@
 package com.serviceforge.dto;
 
-import jakarta.validation.constraints.NotNull;
-import jakarta.validation.constraints.Positive;
+import com.fasterxml.jackson.databind.annotation.JsonDeserialize;
 
 public class ReservationLineRequest {
 
-    @NotNull
     private Long partId;
+    private Long quantity;
 
-    @NotNull
-    @Positive
-    private Integer quantity;
+    public ReservationLineRequest() {
+    }
+
+    public ReservationLineRequest(Long partId, Long quantity) {
+        this.partId = partId;
+        this.quantity = quantity;
+    }
 
     public Long getPartId() {
         return partId;
     }
 
+    @JsonDeserialize(using = StrictIntegerDeserializer.class)
     public void setPartId(Long partId) {
         this.partId = partId;
     }
 
-    public Integer getQuantity() {
+    public Long getQuantity() {
         return quantity;
     }
 
-    public void setQuantity(Integer quantity) {
+    @JsonDeserialize(using = StrictIntegerDeserializer.class)
+    public void setQuantity(Long quantity) {
         this.quantity = quantity;
     }
 }

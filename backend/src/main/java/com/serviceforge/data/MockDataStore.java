@@ -1,46 +1,62 @@
 package com.serviceforge.data;
 
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.concurrent.atomic.AtomicLong;
+import java.util.stream.Collectors;
+
+import org.springframework.stereotype.Component;
+
 import com.serviceforge.dto.ReservationLineRequest;
-import com.serviceforge.exception.ReservationBadRequestException;
-import com.serviceforge.exception.ReservationNotFoundException;
+import com.serviceforge.exception.InsufficientStockException;
+import com.serviceforge.exception.InvalidReservationException;
+import com.serviceforge.exception.UnknownJobException;
+import com.serviceforge.exception.UnknownPartException;
 import com.serviceforge.model.Job;
 import com.serviceforge.model.JobStatus;
 import com.serviceforge.model.Part;
 import com.serviceforge.model.PartReservation;
 import com.serviceforge.model.ReservationBatch;
-import com.serviceforge.model.ReservationOperationOutcome;
-import com.serviceforge.model.ReservationOperationResult;
+import com.serviceforge.model.ReservationResult;
 import com.serviceforge.model.Technician;
-import jakarta.annotation.PostConstruct;
-import org.springframework.stereotype.Component;
 
-import java.time.LocalDateTime;
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.HashMap;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
-import java.util.concurrent.atomic.AtomicLong;
-import java.util.stream.Collectors;
+import jakarta.annotation.PostConstruct;
 
 /**
  * In-memory mock data store. There is no real database in this repo (see AGENTS.md) —
  * everything here resets on restart, which is expected for a training boilerplate.
+ *
+ * Every method touching jobs, parts or reservation batches shares this object's monitor, so a
+ * reservation commits stock and batch together and readers never see a partial state. The lock
+ * is process-local; multi-JVM or shared persistence needs a new concurrency decision.
  */
 @Component
 public class MockDataStore {
 
+    private static final String MSG_LINES_REQUIRED = "Reservations must contain at least one line";
+
     private final List<Technician> technicians = new ArrayList<>();
     private final List<Job> jobs = new ArrayList<>();
-    private final List<Part> parts = new ArrayList<>();
-    private final Map<Long, Map<String, ReservationBatch>> successfulBatches = new HashMap<>();
-    private final Map<Long, List<PartReservation>> reservationsByJob = new HashMap<>();
     private final AtomicLong jobIdSequence = new AtomicLong(1);
 
+    private final List<Part> parts = new ArrayList<>();
+    private final List<ReservationBatch> reservationBatches = new ArrayList<>();
+    private final Map<String, ReservationBatch> batchesByKey = new HashMap<>();
+    private long reservationBatchSequence = 1;
+
+    private record Line(long partId, int quantity) {
+    }
+
     @PostConstruct
-    public void seed() {
+    public synchronized void seed() {
         technicians.add(new Technician(1L, "Jordan Reyes", "North"));
         technicians.add(new Technician(2L, "Priya Nair", "South"));
         technicians.add(new Technician(3L, "Sam Okafor", "East"));
@@ -58,9 +74,9 @@ public class MockDataStore {
                 LocalDateTime.now().withHour(12).withMinute(0).withSecond(0).withNano(0),
                 JobStatus.SCHEDULED));
 
-        parts.add(new Part(1L, "Synthetic Filter", "SYN-FLT-001", 10));
-        parts.add(new Part(2L, "Synthetic Belt", "SYN-BLT-002", 8));
-        parts.add(new Part(3L, "Synthetic Valve", "SYN-VLV-003", 5));
+        parts.add(new Part(1L, "Synthetic Brake Pad", "SBP-001", 12));
+        parts.add(new Part(2L, "Synthetic Oil Filter", "SOF-002", 8));
+        parts.add(new Part(3L, "Synthetic Spark Plug", "SSP-003", 20));
     }
 
     public List<Technician> getAllTechnicians() {
@@ -71,17 +87,21 @@ public class MockDataStore {
         return technicians.stream().filter(t -> t.getId().equals(id)).findFirst();
     }
 
-    public List<Job> getJobsForTechnician(Long technicianId) {
+    public synchronized List<Job> getJobsForTechnician(Long technicianId) {
         return jobs.stream()
                 .filter(j -> j.getTechnicianId().equals(technicianId))
                 .collect(Collectors.toList());
     }
 
-    public List<Job> getAllJobs() {
-        return Collections.unmodifiableList(jobs);
+    public synchronized List<Job> getAllJobs() {
+        return List.copyOf(jobs);
     }
 
-    public Job save(Job job) {
+    public synchronized Optional<Job> findJob(Long id) {
+        return findJobUnlocked(id);
+    }
+
+    public synchronized Job save(Job job) {
         jobs.add(job);
         return job;
     }
@@ -91,97 +111,133 @@ public class MockDataStore {
     }
 
     public synchronized Optional<Part> findPart(Long id) {
-        return parts.stream().filter(part -> part.getId().equals(id)).findFirst();
+        return findPartUnlocked(id);
     }
 
-    public synchronized Optional<Job> findJob(Long id) {
-        return jobs.stream().filter(job -> job.getId().equals(id)).findFirst();
-    }
-
-    public synchronized ReservationOperationResult reservePartsAtomically(Long jobId, List<ReservationLineRequest> lines) {
-        if (findJob(jobId).isEmpty()) {
-            throw new ReservationNotFoundException("No job with id " + jobId);
-        }
-        if (lines == null || lines.isEmpty()) {
-            throw new ReservationBadRequestException("Reservations must not be empty");
-        }
-
-        Map<Long, Integer> requestedByPart = new LinkedHashMap<>();
-        for (ReservationLineRequest line : lines) {
-            if (line == null || line.getPartId() == null) {
-                throw new ReservationBadRequestException("Part id must be a positive integer");
-            }
-            if (line.getPartId() <= 0) {
-                throw new ReservationBadRequestException("Part id must be a positive integer");
-            }
-            if (line.getQuantity() == null || line.getQuantity() <= 0) {
-                throw new ReservationBadRequestException("Quantity must be a positive integer");
-            }
-            if (requestedByPart.containsKey(line.getPartId())) {
-                throw new ReservationBadRequestException("Duplicate partId is not allowed");
-            }
-            requestedByPart.put(line.getPartId(), line.getQuantity());
-        }
-
-        List<Map.Entry<Long, Integer>> sortedLines = new ArrayList<>(requestedByPart.entrySet());
-        sortedLines.sort((left, right) -> {
-            int byPartId = Long.compare(left.getKey(), right.getKey());
-            return byPartId != 0 ? byPartId : Integer.compare(left.getValue(), right.getValue());
-        });
-        String identity = sortedLines.stream()
-                .map(entry -> entry.getKey() + ":" + entry.getValue())
-                .collect(Collectors.joining("|"));
-
-        ReservationBatch replay = successfulBatches
-                .getOrDefault(jobId, Collections.emptyMap())
-                .get(identity);
-        if (replay != null) {
-            return new ReservationOperationResult(replay, ReservationOperationOutcome.REPLAYED);
-        }
-
-        List<PartReservation> batchLines = new ArrayList<>();
-        for (Map.Entry<Long, Integer> entry : sortedLines) {
-            Optional<Part> partOptional = findPart(entry.getKey());
-            if (partOptional.isEmpty()) {
-                throw new ReservationNotFoundException("No part with id " + entry.getKey());
-            }
-            Part part = partOptional.get();
-            if (part.getQuantityAvailable() < entry.getValue()) {
-                throw new ReservationBadRequestException("Insufficient stock for part id " + entry.getKey());
-            }
-        }
-
-        for (Map.Entry<Long, Integer> entry : sortedLines) {
-            Part part = findPart(entry.getKey()).orElseThrow();
-            part.setQuantityAvailable(part.getQuantityAvailable() - entry.getValue());
-            batchLines.add(new PartReservation(jobId, part.getId(), part.getName(), part.getSku(), entry.getValue()));
-        }
-
-        ReservationBatch batch = new ReservationBatch(jobId, batchLines);
-        successfulBatches.computeIfAbsent(jobId, ignored -> new HashMap<>()).put(identity, batch);
-        reservationsByJob.computeIfAbsent(jobId, ignored -> new ArrayList<>()).addAll(batchLines);
-        return new ReservationOperationResult(batch, ReservationOperationOutcome.CREATED);
+    public synchronized List<Part> getAllParts() {
+        return List.copyOf(parts);
     }
 
     public synchronized List<PartReservation> getReservationsForJob(Long jobId) {
-        if (findJob(jobId).isEmpty()) {
-            throw new ReservationNotFoundException("No job with id " + jobId);
+        if (findJobUnlocked(jobId).isEmpty()) {
+            throw new UnknownJobException(jobId);
+        }
+        return reservationBatches.stream()
+                .filter(b -> b.getJobId().equals(jobId))
+                .flatMap(b -> b.getReservations().stream())
+                .collect(Collectors.toUnmodifiableList());
+    }
+
+    /**
+     * Validates, de-duplicates by canonical key, checks stock and commits stock plus batch as one
+     * critical section. Any failure leaves parts and batches untouched.
+     */
+    public synchronized ReservationResult reservePartsAtomically(Long jobId, List<ReservationLineRequest> requested) {
+        // 1. Structural validation, on a private copy of the caller's values.
+        if (jobId == null || jobId <= 0) {
+            throw new InvalidReservationException("jobId must be a positive integer");
+        }
+        if (requested == null || requested.isEmpty()) {
+            throw new InvalidReservationException(MSG_LINES_REQUIRED);
+        }
+        List<Line> lines = new ArrayList<>();
+        Set<Long> seenPartIds = new HashSet<>();
+        for (ReservationLineRequest line : new ArrayList<>(requested)) {
+            if (line == null) {
+                throw new InvalidReservationException("Reservation line must not be null");
+            }
+            Long partId = line.getPartId();
+            Long quantity = line.getQuantity();
+            if (partId == null) {
+                throw new InvalidReservationException("Reservation partId is required");
+            }
+            if (quantity == null) {
+                throw new InvalidReservationException("Reservation quantity is required");
+            }
+            if (quantity <= 0) {
+                throw new InvalidReservationException(
+                        "Reservation quantity must be greater than zero for part id " + partId);
+            }
+            if (quantity > Integer.MAX_VALUE) {
+                throw new InvalidReservationException(
+                        "Reservation quantity must be an integer between 1 and 2147483647");
+            }
+            if (!seenPartIds.add(partId)) {
+                throw new InvalidReservationException("Duplicate part id " + partId + " in reservation request");
+            }
+            lines.add(new Line(partId, quantity.intValue()));
         }
 
-        Map<Long, PartReservation> aggregated = new LinkedHashMap<>();
-        for (PartReservation reservation : reservationsByJob.getOrDefault(jobId, Collections.emptyList())) {
-            PartReservation existing = aggregated.get(reservation.getPartId());
-            if (existing == null) {
-                aggregated.put(reservation.getPartId(), reservation);
-            } else {
-                aggregated.put(reservation.getPartId(), new PartReservation(
-                        jobId,
-                        reservation.getPartId(),
-                        reservation.getName(),
-                        reservation.getSku(),
-                        existing.getQuantityReserved() + reservation.getQuantityReserved()));
+        // 2. The job must exist.
+        if (findJobUnlocked(jobId).isEmpty()) {
+            throw new UnknownJobException(jobId);
+        }
+
+        // 3. Every part must exist.
+        Map<Long, Part> partsById = new HashMap<>();
+        for (Line line : lines) {
+            Part part = findPartUnlocked(line.partId())
+                    .orElseThrow(() -> new UnknownPartException(line.partId()));
+            partsById.put(line.partId(), part);
+        }
+
+        // 4-5. An exact successful retry returns the original batch before any availability check.
+        List<Line> sorted = new ArrayList<>(lines);
+        sorted.sort(Comparator.comparingLong(Line::partId));
+        String key = canonicalKey(jobId, sorted);
+        ReservationBatch existing = batchesByKey.get(key);
+        if (existing != null) {
+            return new ReservationResult(existing, false);
+        }
+
+        // 6. Availability for a new allocation; first insufficient part in part-id order rejects everything.
+        for (Line line : sorted) {
+            int available = partsById.get(line.partId()).getQuantityAvailable();
+            if (line.quantity() > available) {
+                throw new InsufficientStockException(line.partId(), line.quantity(), available);
             }
         }
-        return Collections.unmodifiableList(new ArrayList<>(aggregated.values()));
+
+        // 7. Commit every decrement and the batch together.
+        List<PartReservation> batchLines = new ArrayList<>();
+        for (Line line : lines) {
+            Part part = partsById.get(line.partId());
+            replacePart(part.withQuantityAvailable(part.getQuantityAvailable() - line.quantity()));
+            batchLines.add(new PartReservation(part.getId(), part.getName(), part.getSku(), line.quantity()));
+        }
+        ReservationBatch batch = new ReservationBatch(reservationBatchSequence++, jobId, batchLines);
+        reservationBatches.add(batch);
+        batchesByKey.put(key, batch);
+        return new ReservationResult(batch, true);
+    }
+
+    private Optional<Job> findJobUnlocked(Long id) {
+        return jobs.stream().filter(j -> j.getId().equals(id)).findFirst().map(MockDataStore::copyOf);
+    }
+
+    private Optional<Part> findPartUnlocked(Long id) {
+        return parts.stream().filter(p -> p.getId().equals(id)).findFirst();
+    }
+
+    private void replacePart(Part updated) {
+        for (int i = 0; i < parts.size(); i++) {
+            if (parts.get(i).getId().equals(updated.getId())) {
+                parts.set(i, updated);
+                return;
+            }
+        }
+    }
+
+    private static String canonicalKey(Long jobId, List<Line> sortedLines) {
+        StringBuilder key = new StringBuilder().append(jobId);
+        for (Line line : sortedLines) {
+            key.append('|').append(line.partId()).append(':').append(line.quantity());
+        }
+        return key.toString();
+    }
+
+    private static Job copyOf(Job job) {
+        return new Job(job.getId(), job.getTechnicianId(), job.getCustomerName(),
+                job.getStartTime(), job.getEndTime(), job.getStatus());
     }
 }

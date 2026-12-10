@@ -1,10 +1,9 @@
 import { Component } from '@angular/core';
-import { finalize } from 'rxjs';
-import { ApiError } from '../models/api-error.model';
 import { Part } from '../models/part.model';
-import { ReservationLineRequest, ReservationLineResponse, ReservationOperationView } from '../models/reservation.model';
-import { PartService } from '../services/part.service';
-import { ReservationService } from '../services/reservation.service';
+import { ReservationLine, ReservationLineRequest } from '../models/reservation.model';
+import { PartsReservationService } from '../services/parts-reservation.service';
+
+const GENERIC_ERROR = 'Unable to process the request';
 
 @Component({
   selector: 'app-parts-reservation',
@@ -12,181 +11,100 @@ import { ReservationService } from '../services/reservation.service';
   styleUrls: ['./parts-reservation.component.css']
 })
 export class PartsReservationComponent {
-  stockPartId: number | null = null;
-  stock: Part | null = null;
-  stockLoading = false;
-  stockError = '';
-  stockValidation = '';
 
-  submittedJobId: number | null = null;
-  submitJobId: number | null = null;
-  lines: ReservationLineRequest[] = [{ partId: 0, quantity: 1 }];
-  submitLoading = false;
-  submitError = '';
-  submitValidation = '';
-  submittedOperation: ReservationOperationView | null = null;
+  jobId: number | null = null;
+  lookupPartId: number | null = null;
+  linePartId: number | null = null;
+  lineQuantity: number | null = null;
 
-  listJobId: number | null = null;
-  reservations: ReservationLineResponse[] = [];
-  listLoading = false;
-  listError = '';
-  listValidation = '';
+  stock: Part[] = [];
+  lines: ReservationLineRequest[] = [];
+  jobReservations: ReservationLine[] = [];
 
-  private stockLookupRequestId = 0;
-  private listRequestId = 0;
-  private submitRequestId = 0;
+  successMessage = '';
+  errorMessage = '';
 
-  constructor(private partService: PartService, private reservationService: ReservationService) {}
+  constructor(private partsService: PartsReservationService) {}
 
-  lookupStock(): void {
-    if (!this.isPositiveInteger(this.stockPartId)) {
-      this.stockValidation = 'Enter a valid positive part ID.';
+  lookupPart(): void {
+    this.clearMessages();
+    if (this.lookupPartId === null) {
+      this.errorMessage = 'Enter a part id.';
       return;
     }
-
-    const partId = Number(this.stockPartId);
-    const requestId = ++this.stockLookupRequestId;
-    this.stockValidation = '';
-    this.stockError = '';
-    this.stockLoading = true;
-
-    this.partService.getPart(partId).pipe(finalize(() => {
-      if (requestId === this.stockLookupRequestId) {
-        this.stockLoading = false;
-      }
-    })).subscribe({
-      next: stock => {
-        if (requestId === this.stockLookupRequestId && this.stockPartId === partId) {
-          this.stock = stock;
-          this.stockError = '';
-        }
-      },
-      error: error => {
-        if (requestId === this.stockLookupRequestId && this.stockPartId === partId) {
-          this.stockError = this.apiMessage(error);
-        }
-      }
-    });
+    this.fetchPart(this.lookupPartId);
   }
 
   addLine(): void {
-    this.lines = [...this.lines, { partId: 0, quantity: 1 }];
+    this.lines = [...this.lines, { partId: this.linePartId, quantity: this.lineQuantity }];
+    this.linePartId = null;
+    this.lineQuantity = null;
   }
 
   removeLine(index: number): void {
-    if (this.lines.length > 1) {
-      this.lines = this.lines.filter((_, i) => i !== index);
-    }
+    this.lines = this.lines.filter((_, i) => i !== index);
   }
 
-  submitReservations(): void {
-    if (!this.isPositiveInteger(this.submitJobId)) {
-      this.submitValidation = 'Enter a valid positive job ID.';
+  reserve(): void {
+    this.clearMessages();
+    if (this.jobId === null) {
+      this.errorMessage = 'Enter a job id.';
       return;
     }
-    if (!this.lines.length) {
-      this.submitValidation = 'Add at least one reservation line.';
-      return;
-    }
-
-    const seen = new Set<number>();
-    for (const line of this.lines) {
-      if (!this.isPositiveInteger(line.partId) || !this.isPositiveInteger(line.quantity)) {
-        this.submitValidation = 'Part IDs and quantities must be positive integers.';
-        return;
-      }
-      if (seen.has(Number(line.partId))) {
-        this.submitValidation = 'Duplicate partId lines are not allowed.';
-        return;
-      }
-      seen.add(Number(line.partId));
-    }
-
-    const jobId = Number(this.submitJobId);
-    const requestId = ++this.submitRequestId;
-    const request = {
-      reservations: this.lines.map(line => ({
-        partId: Number(line.partId),
-        quantity: Number(line.quantity)
-      }))
-    };
-    this.submitValidation = '';
-    this.submitError = '';
-    this.submitLoading = true;
-
-    this.reservationService.reserveParts(jobId, request).pipe(finalize(() => {
-      if (requestId === this.submitRequestId) {
-        this.submitLoading = false;
-      }
-    })).subscribe({
-      next: operation => {
-        if (requestId === this.submitRequestId && this.submitJobId === jobId) {
-          this.submittedJobId = jobId;
-          this.submittedOperation = operation;
-          this.submitError = '';
-          if (this.listJobId === null || this.listJobId === jobId) {
-            this.listJobId = jobId;
-            this.loadReservations(jobId);
+    const jobId = this.jobId;
+    const submitted = this.lines;
+    this.partsService.reserveParts(jobId, { reservations: submitted }).subscribe({
+      next: () => {
+        this.successMessage = 'Parts reserved.';
+        this.lines = [];
+        submitted.forEach(line => {
+          if (line.partId !== null) {
+            this.fetchPart(line.partId);
           }
-        }
+        });
+        this.loadJobReservations(jobId);
       },
-      error: error => {
-        if (requestId === this.submitRequestId && this.submitJobId === jobId) {
-          this.submitError = this.apiMessage(error);
-        }
-      }
+      error: err => this.errorMessage = this.toMessage(err)
     });
   }
 
-  loadReservations(jobId: number | null = this.listJobId): void {
-    if (!this.isPositiveInteger(jobId)) {
-      this.listValidation = 'Enter a valid positive job ID.';
+  viewJobReservations(): void {
+    this.clearMessages();
+    if (this.jobId === null) {
+      this.errorMessage = 'Enter a job id.';
       return;
     }
+    this.loadJobReservations(this.jobId);
+  }
 
-    const capturedJobId = Number(jobId);
-    const requestId = ++this.listRequestId;
-    this.listValidation = '';
-    this.listError = '';
-    this.listLoading = true;
-
-    this.reservationService.listReservations(capturedJobId).pipe(finalize(() => {
-      if (requestId === this.listRequestId && this.listJobId === capturedJobId) {
-        this.listLoading = false;
-      }
-    })).subscribe({
-      next: lines => {
-        if (requestId === this.listRequestId && this.listJobId === capturedJobId) {
-          this.reservations = this.deduplicateLines(lines);
-          this.listError = '';
-        }
+  private fetchPart(partId: number): void {
+    this.partsService.getPart(partId).subscribe({
+      next: part => {
+        const others = this.stock.filter(p => p.id !== part.id);
+        this.stock = [...others, part].sort((a, b) => a.id - b.id);
       },
-      error: error => {
-        if (requestId === this.listRequestId && this.listJobId === capturedJobId) {
-          this.listError = this.apiMessage(error);
-        }
-      }
+      error: err => this.errorMessage = this.toMessage(err)
     });
   }
 
-  private deduplicateLines(lines: ReservationLineResponse[]): ReservationLineResponse[] {
-    const byPart = new Map<number, ReservationLineResponse>();
-    for (const line of lines) {
-      const existing = byPart.get(line.partId);
-      if (existing) {
-        byPart.set(line.partId, { ...line, quantity: existing.quantity + line.quantity });
-      } else {
-        byPart.set(line.partId, { ...line });
-      }
+  private loadJobReservations(jobId: number): void {
+    this.partsService.getJobReservations(jobId).subscribe({
+      next: reservations => this.jobReservations = reservations,
+      error: err => this.errorMessage = this.toMessage(err)
+    });
+  }
+
+  private clearMessages(): void {
+    this.successMessage = '';
+    this.errorMessage = '';
+  }
+
+  // Only the backend's stable 400/404 message is shown; anything else gets a generic text.
+  private toMessage(err: any): string {
+    const message = err?.error?.message;
+    if ((err?.status === 400 || err?.status === 404) && typeof message === 'string') {
+      return message;
     }
-    return Array.from(byPart.values());
-  }
-
-  private isPositiveInteger(value: number | null): boolean {
-    return value !== null && Number.isInteger(Number(value)) && Number(value) > 0;
-  }
-
-  private apiMessage(error: { error?: ApiError }): string {
-    return error.error?.message || 'Could not complete the request.';
+    return GENERIC_ERROR;
   }
 }

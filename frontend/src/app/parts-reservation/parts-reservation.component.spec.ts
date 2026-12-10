@@ -1,111 +1,128 @@
-import { of, Subject, throwError } from 'rxjs';
+import { of, throwError } from 'rxjs';
+
 import { PartsReservationComponent } from './parts-reservation.component';
-import { PartService } from '../services/part.service';
-import { ReservationService } from '../services/reservation.service';
-import { ReservationOperationView } from '../models/reservation.model';
+import { PartsReservationService } from '../services/parts-reservation.service';
 
 describe('PartsReservationComponent', () => {
-  let partService: jasmine.SpyObj<PartService>;
-  let reservationService: jasmine.SpyObj<ReservationService>;
+  let service: jasmine.SpyObj<PartsReservationService>;
   let component: PartsReservationComponent;
 
   beforeEach(() => {
-    partService = jasmine.createSpyObj<PartService>('PartService', ['getPart']);
-    reservationService = jasmine.createSpyObj<ReservationService>('ReservationService',
-      ['reserveParts', 'listReservations']);
-    component = new PartsReservationComponent(partService, reservationService);
+    service = jasmine.createSpyObj<PartsReservationService>('PartsReservationService', [
+      'getPart',
+      'reserveParts',
+      'getJobReservations'
+    ]);
+    component = new PartsReservationComponent(service);
   });
 
-  it('rejects invalid stock lookup and makes no HTTP request', () => {
-    component.stockPartId = 0;
-    component.lookupStock();
+  it('shows an error when lookup is missing part id', () => {
+    component.lookupPartId = null;
 
-    expect(component.stockValidation).toContain('positive part ID');
-    expect(partService.getPart).not.toHaveBeenCalled();
+    component.lookupPart();
+
+    expect(component.errorMessage).toBe('Enter a part id.');
   });
 
-  it('renders a complete stock result without direct HTTP in the component', () => {
-    partService.getPart.and.returnValue(of({ id: 1, name: 'Synthetic Filter', sku: 'SYN-FLT-001', quantityAvailable: 10 }));
-    component.stockPartId = 1;
+  it('loads known part stock on lookup', () => {
+    service.getPart.and.returnValue(of({ id: 1, name: 'Synthetic Brake Pad', sku: 'SBP-001', quantityAvailable: 12 }));
+    component.lookupPartId = 1;
 
-    component.lookupStock();
+    component.lookupPart();
 
-    expect(component.stock?.quantityAvailable).toBe(10);
-    expect(partService.getPart).toHaveBeenCalledOnceWith(1);
+    expect(service.getPart).toHaveBeenCalledWith(1);
+    expect(component.stock.length).toBe(1);
+    expect(component.stock[0].sku).toBe('SBP-001');
   });
 
-  it('ignores a stale stock callback and owns loading in the latest lookup', () => {
-    const first = new Subject<any>();
-    const second = new Subject<any>();
-    partService.getPart.and.returnValues(first, second);
+  it('shows stable backend message for reservation 400/404 errors', () => {
+    service.reserveParts.and.returnValue(throwError(() => ({ status: 400, error: { message: 'Duplicate part id 1 in reservation request' } })));
+    component.jobId = 1;
+    component.lines = [{ partId: 1, quantity: 1 }, { partId: 1, quantity: 2 }];
 
-    component.stockPartId = 1;
-    component.lookupStock();
-    component.stockPartId = 2;
-    component.lookupStock();
+    component.reserve();
 
-    first.next({ id: 1, name: 'A', sku: 'A', quantityAvailable: 9 });
-    first.complete();
-    expect(component.stock).toBeNull();
-
-    second.next({ id: 2, name: 'B', sku: 'B', quantityAvailable: 8 });
-    second.complete();
-    expect(component.stock?.id).toBe(2);
+    expect(component.errorMessage).toBe('Duplicate part id 1 in reservation request');
   });
 
-  it('blocks duplicate part lines and makes no submit request', () => {
-    component.submitJobId = 1;
-    component.lines = [{ partId: 1, quantity: 2 }, { partId: 1, quantity: 3 }];
+  it('shows generic message for non-400/404 reservation errors', () => {
+    service.reserveParts.and.returnValue(throwError(() => ({ status: 500, error: { message: 'internal details' } })));
+    component.jobId = 1;
+    component.lines = [{ partId: 1, quantity: 1 }];
 
-    component.submitReservations();
+    component.reserve();
 
-    expect(component.submitValidation).toContain('Duplicate');
-    expect(reservationService.reserveParts).not.toHaveBeenCalled();
+    expect(component.errorMessage).toBe('Unable to process the request');
   });
 
-  it('renders replay once and refreshes only the submitted job', () => {
-    const replay: ReservationOperationView = {
-      replayed: true,
-      batch: {
-        jobId: 1,
-        reservations: [{ partId: 1, name: 'Synthetic Filter', sku: 'SYN-FLT-001', quantity: 2 }]
-      }
-    };
-    reservationService.reserveParts.and.returnValue(of(replay));
-    reservationService.listReservations.and.returnValue(of(replay.batch.reservations));
-    component.submitJobId = 1;
-    component.listJobId = 1;
-    component.lines = [{ partId: 1, quantity: 2 }];
-
-    component.submitReservations();
-
-    expect(component.submittedOperation?.replayed).toBeTrue();
-    expect(reservationService.reserveParts).toHaveBeenCalledOnceWith(1,
-      { reservations: [{ partId: 1, quantity: 2 }] });
-    expect(reservationService.listReservations).toHaveBeenCalledOnceWith(1);
-  });
-
-  it('preserves prior stock and renders an accessible API error', () => {
-    component.stock = { id: 1, name: 'Synthetic Filter', sku: 'SYN-FLT-001', quantityAvailable: 10 };
-    partService.getPart.and.returnValue(throwError(() => ({ error: { message: 'No part with id 999' } })));
-    component.stockPartId = 999;
-
-    component.lookupStock();
-
-    expect(component.stock?.quantityAvailable).toBe(10);
-    expect(component.stockError).toBe('No part with id 999');
-  });
-
-  it('deduplicates complete list responses as a final view safety invariant', () => {
-    reservationService.listReservations.and.returnValue(of([
-      { partId: 1, name: 'Synthetic Filter', sku: 'SYN-FLT-001', quantity: 2 },
-      { partId: 1, name: 'Synthetic Filter', sku: 'SYN-FLT-001', quantity: 3 }
+  it('submits one-or-more lines and refreshes stock plus reservations on success', () => {
+    service.reserveParts.and.returnValue(of({ id: 10, jobId: 1, reservations: [] }));
+    service.getPart.and.returnValues(
+      of({ id: 1, name: 'Synthetic Brake Pad', sku: 'SBP-001', quantityAvailable: 10 }),
+      of({ id: 2, name: 'Synthetic Oil Filter', sku: 'SOF-002', quantityAvailable: 7 })
+    );
+    service.getJobReservations.and.returnValue(of([
+      { partId: 1, name: 'Synthetic Brake Pad', sku: 'SBP-001', quantity: 2 },
+      { partId: 2, name: 'Synthetic Oil Filter', sku: 'SOF-002', quantity: 1 }
     ]));
-    component.listJobId = 1;
 
-    component.loadReservations();
+    component.jobId = 1;
+    component.lines = [
+      { partId: 1, quantity: 2 },
+      { partId: 2, quantity: 1 }
+    ];
 
-    expect(component.reservations.length).toBe(1);
-    expect(component.reservations[0].quantity).toBe(5);
+    component.reserve();
+
+    expect(service.reserveParts).toHaveBeenCalledWith(1, {
+      reservations: [
+        { partId: 1, quantity: 2 },
+        { partId: 2, quantity: 1 }
+      ]
+    });
+    expect(component.successMessage).toBe('Parts reserved.');
+    expect(component.lines.length).toBe(0);
+    expect(component.stock.map(part => part.id)).toEqual([1, 2]);
+    expect(component.jobReservations.length).toBe(2);
+  });
+
+  it('keeps previous successful state unchanged on rejected reservation', () => {
+    component.stock = [{ id: 1, name: 'Synthetic Brake Pad', sku: 'SBP-001', quantityAvailable: 10 }];
+    component.jobReservations = [{ partId: 1, name: 'Synthetic Brake Pad', sku: 'SBP-001', quantity: 2 }];
+    service.reserveParts.and.returnValue(throwError(() => ({ status: 404, error: { message: 'No job with id 999' } })));
+
+    component.jobId = 999;
+    component.lines = [{ partId: 1, quantity: 1 }];
+
+    component.reserve();
+
+    expect(component.errorMessage).toBe('No job with id 999');
+    expect(component.stock).toEqual([
+      { id: 1, name: 'Synthetic Brake Pad', sku: 'SBP-001', quantityAvailable: 10 }
+    ]);
+    expect(component.jobReservations).toEqual([
+      { partId: 1, name: 'Synthetic Brake Pad', sku: 'SBP-001', quantity: 2 }
+    ]);
+  });
+
+  it('loads job reservations for an existing job', () => {
+    service.getJobReservations.and.returnValue(of([
+      { partId: 3, name: 'Synthetic Spark Plug', sku: 'SSP-003', quantity: 4 }
+    ]));
+    component.jobId = 1;
+
+    component.viewJobReservations();
+
+    expect(service.getJobReservations).toHaveBeenCalledWith(1);
+    expect(component.jobReservations.length).toBe(1);
+    expect(component.jobReservations[0].partId).toBe(3);
+  });
+
+  it('shows an error when viewing job reservations without job id', () => {
+    component.jobId = null;
+
+    component.viewJobReservations();
+
+    expect(component.errorMessage).toBe('Enter a job id.');
   });
 });

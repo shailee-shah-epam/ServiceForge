@@ -1,11 +1,14 @@
 package com.serviceforge.model;
 
-public class Part {
+/**
+ * Immutable stock snapshot; the store replaces an instance on each decrement so callers can never mutate backing stock.
+ */
+public final class Part {
 
     private final Long id;
     private final String name;
     private final String sku;
-    private int quantityAvailable;
+    private final int quantityAvailable;
 
     public Part(Long id, String name, String sku, int quantityAvailable) {
         this.id = id;
@@ -30,7 +33,7 @@ public class Part {
         return quantityAvailable;
     }
 
-    public void setQuantityAvailable(int quantityAvailable) {
-        this.quantityAvailable = quantityAvailable;
+    public Part withQuantityAvailable(int newQuantityAvailable) {
+        return new Part(id, name, sku, newQuantityAvailable);
     }
 }

@@ -1,23 +1,21 @@
 package com.serviceforge.model;
 
-import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
 
-public class ReservationBatch {
+public final class ReservationBatch {
 
+    private final Long id;
     private final Long jobId;
     private final List<PartReservation> reservations;
-    private final boolean repeated;
 
-    public ReservationBatch(Long jobId, List<PartReservation> reservations) {
-        this(jobId, reservations, false);
+    public ReservationBatch(Long id, Long jobId, List<PartReservation> reservations) {
+        this.id = id;
+        this.jobId = jobId;
+        this.reservations = List.copyOf(reservations);
     }
 
-    public ReservationBatch(Long jobId, List<PartReservation> reservations, boolean repeated) {
-        this.jobId = jobId;
-        this.reservations = Collections.unmodifiableList(new ArrayList<>(reservations));
-        this.repeated = repeated;
+    public Long getId() {
+        return id;
     }
 
     public Long getJobId() {
@@ -26,9 +24,5 @@ public class ReservationBatch {
 
     public List<PartReservation> getReservations() {
         return reservations;
-    }
-
-    public boolean isRepeated() {
-        return repeated;
     }
 }

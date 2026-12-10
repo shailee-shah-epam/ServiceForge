@@ -1,25 +1,21 @@
 export interface ReservationLineRequest {
-  partId: number;
-  quantity: number;
+  partId: number | null;
+  quantity: number | null;
 }
 
 export interface ReservePartsRequest {
   reservations: ReservationLineRequest[];
 }
 
-export interface ReservationLineResponse {
+export interface ReservationLine {
   partId: number;
   name: string;
   sku: string;
   quantity: number;
 }
 
-export interface ReservationBatchResponse {
+export interface ReservationBatch {
+  id: number;
   jobId: number;
-  reservations: ReservationLineResponse[];
-}
-
-export interface ReservationOperationView {
-  batch: ReservationBatchResponse;
-  replayed: boolean;
+  reservations: ReservationLine[];
 }

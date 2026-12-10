@@ -1,71 +1,70 @@
-<section class="parts-reservation" aria-labelledby="parts-title">
-  <h2 id="parts-title">Parts Stock &amp; Reservations</h2>
+<div class="card">
+  <h2>Part stock</h2>
+  <label>
+    Part id
+    <input type="number" [(ngModel)]="lookupPartId" name="lookupPartId">
+  </label>
+  <button (click)="lookupPart()">Check stock</button>
 
-  <fieldset>
-    <legend>Stock lookup</legend>
-    <label for="stockPartId">Part ID</label>
-    <input id="stockPartId" type="number" [(ngModel)]="stockPartId" min="1" />
-    <button type="button" (click)="lookupStock()" [disabled]="stockLoading">
-      {{ stockLoading ? 'Loading...' : 'Lookup stock' }}
-    </button>
-    <p *ngIf="stockLoading" aria-live="polite">Loading stock...</p>
-    <p class="validation" role="alert" *ngIf="stockValidation">{{ stockValidation }}</p>
-    <p class="error" role="alert" *ngIf="stockError">{{ stockError }}</p>
-    <div *ngIf="stock" class="stock-result">
-      <strong>{{ stock.name }}</strong>
-      <span>ID: {{ stock.id }}</span>
-      <span>SKU: {{ stock.sku }}</span>
-      <span>Available: {{ stock.quantityAvailable }}</span>
-    </div>
-  </fieldset>
+  <table *ngIf="stock.length > 0">
+    <thead>
+      <tr><th>Part id</th><th>Name</th><th>SKU</th><th>Available</th></tr>
+    </thead>
+    <tbody>
+      <tr *ngFor="let part of stock">
+        <td>{{ part.id }}</td>
+        <td>{{ part.name }}</td>
+        <td>{{ part.sku }}</td>
+        <td>{{ part.quantityAvailable }}</td>
+      </tr>
+    </tbody>
+  </table>
+</div>
 
-  <fieldset>
-    <legend>Reserve parts</legend>
-    <label for="submitJobId">Job ID</label>
-    <input id="submitJobId" type="number" [(ngModel)]="submitJobId" min="1" />
+<div class="card">
+  <h2>Reserve parts for a job</h2>
+  <label>
+    Job id
+    <input type="number" [(ngModel)]="jobId" name="jobId">
+  </label>
 
-    <div class="reservation-line" *ngFor="let line of lines; let i = index">
-      <label>Part ID
-        <input type="number" [(ngModel)]="line.partId" min="1" name="partId{{i}}" />
-      </label>
-      <label>Quantity
-        <input type="number" [(ngModel)]="line.quantity" min="1" name="quantity{{i}}" />
-      </label>
-      <button type="button" (click)="removeLine(i)" [disabled]="lines.length === 1">Remove</button>
-    </div>
+  <h3>Reservation lines</h3>
+  <ul *ngIf="lines.length > 0">
+    <li *ngFor="let line of lines; let i = index">
+      Part {{ line.partId }} x {{ line.quantity }}
+      <button (click)="removeLine(i)">Remove</button>
+    </li>
+  </ul>
+  <p *ngIf="lines.length === 0">No lines added yet.</p>
 
-    <button type="button" (click)="addLine()">Add line</button>
-    <button type="button" (click)="submitReservations()" [disabled]="submitLoading">
-      {{ submitLoading ? 'Submitting...' : 'Reserve parts' }}
-    </button>
+  <label>
+    Part id
+    <input type="number" [(ngModel)]="linePartId" name="linePartId">
+  </label>
+  <label>
+    Quantity
+    <input type="number" [(ngModel)]="lineQuantity" name="lineQuantity">
+  </label>
+  <button (click)="addLine()">Add line</button>
+  <button (click)="reserve()">Reserve parts</button>
+  <button (click)="viewJobReservations()">View job reservations</button>
 
-    <p *ngIf="submitLoading" aria-live="polite">Submitting reservation...</p>
-    <p class="validation" role="alert" *ngIf="submitValidation">{{ submitValidation }}</p>
-    <p class="error" role="alert" *ngIf="submitError">{{ submitError }}</p>
-    <div *ngIf="submittedOperation" class="submit-result">
-      <strong>{{ submittedOperation.replayed ? 'Replayed batch' : 'Reservation created' }}</strong>
-      <span *ngFor="let line of submittedOperation.batch.reservations">
-        {{ line.name }} ({{ line.sku }}): {{ line.quantity }}
-      </span>
-    </div>
-  </fieldset>
+  <p class="success" *ngIf="successMessage">{{ successMessage }}</p>
+  <p class="error" *ngIf="errorMessage">{{ errorMessage }}</p>
 
-  <fieldset>
-    <legend>Job reservations</legend>
-    <label for="listJobId">Job ID</label>
-    <input id="listJobId" type="number" [(ngModel)]="listJobId" min="1" />
-    <button type="button" (click)="loadReservations()" [disabled]="listLoading">
-      {{ listLoading ? 'Loading...' : 'Load reservations' }}
-    </button>
-
-    <p *ngIf="listLoading" aria-live="polite">Loading reservations...</p>
-    <p class="validation" role="alert" *ngIf="listValidation">{{ listValidation }}</p>
-    <p class="error" role="alert" *ngIf="listError">{{ listError }}</p>
-    <p *ngIf="!listLoading && !listError && listJobId !== null && reservations.length === 0">No reservations found.</p>
-    <ul>
-      <li *ngFor="let reservation of reservations">
-        {{ reservation.name }} ({{ reservation.sku }}) — quantity {{ reservation.quantity }}
-      </li>
-    </ul>
-  </fieldset>
-</section>
+  <h3>Job reservations</h3>
+  <table *ngIf="jobReservations.length > 0">
+    <thead>
+      <tr><th>Part id</th><th>Name</th><th>SKU</th><th>Quantity</th></tr>
+    </thead>
+    <tbody>
+      <tr *ngFor="let reservation of jobReservations">
+        <td>{{ reservation.partId }}</td>
+        <td>{{ reservation.name }}</td>
+        <td>{{ reservation.sku }}</td>
+        <td>{{ reservation.quantity }}</td>
+      </tr>
+    </tbody>
+  </table>
+  <p *ngIf="jobReservations.length === 0">No reservations loaded.</p>
+</div>

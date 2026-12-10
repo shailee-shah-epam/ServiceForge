@@ -1,20 +1,21 @@
 package com.serviceforge.service;
 
-import com.serviceforge.data.MockDataStore;
-import com.serviceforge.dto.ReservationBatchResponse;
-import com.serviceforge.dto.ReservationLineResponse;
-import com.serviceforge.dto.ReservePartsRequest;
-import com.serviceforge.exception.ReservationNotFoundException;
-import com.serviceforge.model.Part;
-import com.serviceforge.model.PartReservation;
-import com.serviceforge.model.ReservationBatch;
-import com.serviceforge.model.ReservationOperationResult;
+import java.util.List;
+
 import org.springframework.stereotype.Service;
 
-import java.util.List;
-import java.util.Optional;
-import java.util.stream.Collectors;
+import com.serviceforge.data.MockDataStore;
+import com.serviceforge.dto.ReservePartsRequest;
+import com.serviceforge.exception.InvalidReservationException;
+import com.serviceforge.exception.UnknownPartException;
+import com.serviceforge.model.Part;
+import com.serviceforge.model.PartReservation;
+import com.serviceforge.model.ReservationResult;
 
+/**
+ * Feature 2 — Parts Stock and Job Reservations. All stock and reservation mutation stays in
+ * {@link MockDataStore}; this service only delegates.
+ */
 @Service
 public class PartReservationService {
 
@@ -24,35 +25,24 @@ public class PartReservationService {
         this.dataStore = dataStore;
     }
 
-    public Optional<Part> getPart(Long partId) {
-        return dataStore.findPart(partId);
+    public Part getPart(Long partId) {
+        requirePositive(partId, "partId");
+        return dataStore.findPart(partId).orElseThrow(() -> new UnknownPartException(partId));
     }
 
-    public ReservationOperationResult reserveParts(Long jobId, ReservePartsRequest request) {
-        return dataStore.reservePartsAtomically(jobId,
-                request == null ? null : request.getReservations());
+    public ReservationResult reserveParts(Long jobId, ReservePartsRequest request) {
+        requirePositive(jobId, "jobId");
+        return dataStore.reservePartsAtomically(jobId, request == null ? null : request.getReservations());
     }
 
-    public ReservationBatchResponse toBatchResponse(ReservationBatch batch) {
-        return new ReservationBatchResponse(batch.getJobId(), batch.getReservations().stream()
-                .map(this::toLineResponse)
-                .collect(Collectors.toList()));
+    public List<PartReservation> getJobReservations(Long jobId) {
+        requirePositive(jobId, "jobId");
+        return dataStore.getReservationsForJob(jobId);
     }
 
-    public List<ReservationLineResponse> getReservations(Long jobId) {
-        if (dataStore.findJob(jobId).isEmpty()) {
-            throw new ReservationNotFoundException("No job with id " + jobId);
+    private static void requirePositive(Long id, String name) {
+        if (id == null || id <= 0) {
+            throw new InvalidReservationException(name + " must be a positive integer");
         }
-        return dataStore.getReservationsForJob(jobId).stream()
-                .map(this::toLineResponse)
-                .collect(Collectors.toList());
-    }
-
-    private ReservationLineResponse toLineResponse(PartReservation reservation) {
-        return new ReservationLineResponse(
-                reservation.getPartId(),
-                reservation.getName(),
-                reservation.getSku(),
-                reservation.getQuantityReserved());
     }
 }

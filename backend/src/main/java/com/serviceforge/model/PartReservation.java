@@ -1,23 +1,17 @@
 package com.serviceforge.model;
 
-public class PartReservation {
+public final class PartReservation {
 
-    private final Long jobId;
     private final Long partId;
     private final String name;
     private final String sku;
-    private final int quantityReserved;
+    private final int quantity;
 
-    public PartReservation(Long jobId, Long partId, String name, String sku, int quantityReserved) {
-        this.jobId = jobId;
+    public PartReservation(Long partId, String name, String sku, int quantity) {
         this.partId = partId;
         this.name = name;
         this.sku = sku;
-        this.quantityReserved = quantityReserved;
-    }
-
-    public Long getJobId() {
-        return jobId;
+        this.quantity = quantity;
     }
 
     public Long getPartId() {
@@ -32,7 +26,7 @@ public class PartReservation {
         return sku;
     }
 
-    public int getQuantityReserved() {
-        return quantityReserved;
+    public int getQuantity() {
+        return quantity;
     }
 }
