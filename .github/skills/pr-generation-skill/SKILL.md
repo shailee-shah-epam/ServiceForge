@@ -53,8 +53,8 @@ In pipeline mode, before writing the draft, inspect the selected branch, worktre
 
 ## Publish after HG-5
 Only on a separate pipeline invocation after the orchestrator records and verifies a fresh HG-5 approval, read the publication snapshot described in `pipeline/orchestration.md`. Verify the draft's SHA-256, title, repository, branches and reviewed remote head match the snapshot; confirm Phase 8 remains `awaiting_approval` and verification/review prerequisites still hold. The snapshot must precede the fresh approval and match its gate baseline. Do not edit the approved draft, even to update its HG-5 checkbox: the published body must be the exact approved file contents.
-
 Use GitHub MCP to check for an existing PR with that head and base. If one already matches the approved title and body, return its URL; otherwise stop for human resolution. If there is none, use the GitHub MCP create-pull-request tool with the approved title and exact draft as the body. Request only CODEOWNERS-derived reviewers if the server supports reviewer requests, and report any not requested. If MCP is unavailable, the remote head is missing or differs from the verified changes, any approval or snapshot evidence is invalid, or the creation outcome is uncertain, return `BLOCKED`; check for an existing PR before retrying. Do not commit, push, use `gh pr create`, or update an existing PR.
+never ask the human to open the GitHub form" rule. Also add "the agent runs publish N URL after confirming the PR exists.
 
 ## Handoff
 Draft: `Verdict: READY | BLOCKED` and the handoff details above. Leave HG-5 unchecked in the draft; the separate approval record is authoritative. Publication: `PUBLISHED` with the PR URL and reviewer results, or `BLOCKED` with the reason.
