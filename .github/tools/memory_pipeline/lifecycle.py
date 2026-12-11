@@ -10,6 +10,7 @@ import config as cfg
 import extract
 import ledger
 import store
+import token_report
 from read_path import retrieve
 from write_path import ingest
 
@@ -93,9 +94,14 @@ def main():
     parser.add_argument('feature', type=int, nargs='?')
     parser.add_argument('phase', type=int, choices=range(1, 9), nargs='?')
     parser.add_argument('context', nargs='?', default='')
+    parser.add_argument('action', choices=('start', 'finish', 'complete', 'report', 'usage'))   # + 'usage'
+    parser.add_argument('--input-tokens', type=int)
+    parser.add_argument('--output-tokens', type=int)
+    parser.add_argument('--source', default='manual')
     args = parser.parse_args()
     if args.action != 'report' and (args.feature is None or args.phase is None):
         parser.error('feature and phase are required for lifecycle transitions')
+    
     if args.action == 'complete' and args.phase != 8:
         parser.error('completion is only valid after Phase 8 publication')
     if args.action == 'complete':
@@ -114,7 +120,16 @@ def main():
             print(result['injection'])
     elif args.action in ('finish', 'complete'):
         ingest(extract.all_repo_candidates())
+    elif args.action == 'usage':
+        ledger.append('agent_usage', {'agent': AGENTS[args.phase - 1], 'feature': args.feature, 'phase': args.phase,
+                                      'input_tokens': args.input_tokens, 'output_tokens': args.output_tokens,
+                                      'usage_source': args.source})
     report()
+    if args.action in ('finish', 'complete', 'usage'):
+        try:
+            token_report.write(args.feature, 'final' if args.action == 'complete' else 'in progress')
+        except Exception as error:                   # never block the pipeline, never write to stdout (the block is parsed from it)
+            print(f'Token report unavailable: {error}', file=sys.stderr)
     if args.action == 'complete':
         result = subprocess.run([sys.executable, str(Path(__file__).parent / 'validate/audit.py')])
         return result.returncode

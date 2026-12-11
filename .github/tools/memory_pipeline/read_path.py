@@ -123,7 +123,8 @@ def rank(q, namespace=None, now=None, store_file=None):
     dropped = redundant_drops + [{'id': s['m']['id'], 'reason': f"relevance {s['relevance']:.2f} < gate {cfg.MIN_RELEVANCE}"}
                                   for s in scored if s['relevance'] < cfg.MIN_RELEVANCE]
     ranked = sorted((s for s in scored if s['relevance'] >= cfg.MIN_RELEVANCE), key=lambda s: -s['score'])
-    return {'ranked': ranked, 'dropped': dropped, 'chain': chain}
+    ranked, duplicates = collapse_cross_namespace(ranked, chain)          # NEW
+    return {'ranked': ranked, 'dropped': dropped + duplicates, 'chain': chain}
 
 
 def _parse_date(s):
@@ -168,14 +169,20 @@ def retrieve(prompt='', feature=None, namespace=None, ceiling=None, exclude=None
                 if m.get('namespace') in cfg.read_chain(namespace) and m.get('status') != 'superseded']
     baseline = render([line(memory, 2) for memory in readable], namespace, ceiling)[1]
     by_id = {memory['id']: memory for memory in readable}
+    avoided = sum(d.get('tokens_avoided', 0) for d in out['dropped'])
+    src_tokens, src_files = source_baseline(out['items'])
     for item in out['dropped']:
         memory = by_id.get(item.get('id'), {})
         item.update({key: memory.get(key) for key in ('title', 'summary', 'pointer')})
-    ledger.append('read', {'agent': out['agent'] or 'hook', 'feature': out['query']['feature'], 'namespace': namespace, 'ceiling': ceiling,
-                           'tokens': out['tokens'], 'baseline_tokens': baseline,
-                           'token_method': f'ceil(characters/{cfg.CHARS_PER_TOKEN})', 'baseline_method': 'full rendered readable store',
-                           'retrieved': [{k: i.get(k) for k in ('id', 'title', 'summary', 'pointer', 'type_tag', 'memory_class', 'level', 'tokens', 'score')} for i in out['items']],
-                           'skipped': out['dropped']}, store_file)
+        ledger.append('read', {'agent': out['agent'] or 'hook', 'feature': out['query']['feature'], 'namespace': namespace, 'ceiling': ceiling,
+                            'tokens': out['tokens'], 'baseline_tokens': baseline,
+                            'token_method': f'ceil(characters/{cfg.CHARS_PER_TOKEN})', 'baseline_method': 'full rendered readable store',
+                            'retrieved': [{k: i.get(k) for k in ('id', 'title', 'summary', 'pointer', 'type_tag', 'memory_class', 'level', 'tokens', 'score')} for i in out['items']],
+                            'skipped': out['dropped'],
+                            'dedupe_tokens_avoided': avoided,
+                            'source_baseline_tokens': src_tokens,
+                            'source_baseline_files': src_files,
+                            'source_baseline_method': 'whole source files behind retrieved memories'}, store_file)
     return out
 
 
@@ -184,7 +191,7 @@ def _retrieve(prompt, feature, namespace, ceiling, exclude, now, store_file):
     q = build_query(prompt, feature)
     r = rank(q, namespace=namespace, now=now, store_file=store_file)
     ranked, dropped, chain = r['ranked'], r['dropped'], r['chain']
-
+    excluded_fp = {_fp(m) for m in store.list_(store_file) if m['id'] in exclude} if exclude else set()
     body = []
     items = []
     used = 0
@@ -192,7 +199,7 @@ def _retrieve(prompt, feature, namespace, ceiling, exclude, now, store_file):
         if len(items) >= cfg.MAX_ITEMS:
             dropped.append({'id': r_['m']['id'], 'reason': 'max items'})
             continue
-        if r_['m']['id'] in exclude:
+        if r_['m']['id'] in exclude or _fp(r_['m']) in excluded_fp:
             dropped.append({'id': r_['m']['id'], 'reason': 'already injected this session'})
             continue
         placed = False
@@ -220,6 +227,45 @@ def _retrieve(prompt, feature, namespace, ceiling, exclude, now, store_file):
                 'chain': chain, 'query': q}   # never exceed, even on a logic bug
     return {'injection': injection, 'tokens': tokens, 'items': items, 'dropped': dropped, 'chain': chain, 'query': q}
 
+def _fp(m):
+    return m.get('fingerprint') or store.fingerprint_of(m['type_tag'], m['summary'])
+
+
+def _twins(a, b):   # same type, different namespace, same content or near-identical vector
+    return (a['namespace'] != b['namespace'] and a['type_tag'] == b['type_tag']
+            and (_fp(a) == _fp(b) or cosine(a['vec'], b['vec']) >= cfg.CROSS_NS_DUP_COSINE))
+
+
+def collapse_cross_namespace(ranked, chain):
+    home, kept, dropped = chain[-1], [], []          # chain[-1] is the repo's main namespace
+    key = lambda x: (round(x['score'], 2), x['m']['namespace'] == home)   # best score; on a tie, keep main
+    for s in ranked:                                  # already best-first
+        twin = next((k for k in kept if _twins(k['m'], s['m'])), None)
+        if twin is None:
+            kept.append(s)
+            continue
+        winner, loser = (s, twin) if key(s) > key(twin) else (twin, s)
+        if winner is s:
+            kept[kept.index(twin)] = s
+        dropped.append({'id': loser['m']['id'], 'reason': f"duplicate of {winner['m']['id']} (cross-namespace)",
+                        'duplicate_of': winner['m']['id'], 'tokens_avoided': estimate(line(loser['m'], 2))})
+    kept.sort(key=lambda x: -x['score'])
+    return kept, dropped
+
+
+def source_baseline(items):   # a different method from the full-store baseline; never mix the two
+    seen, total = set(), 0
+    for i in items:
+        p = (i.get('pointer') or '').split('#')[0]
+        if not p or p in seen:
+            continue
+        try:
+            with open(os.path.join(cfg.ROOT, p), 'r', encoding='utf8') as f:
+                total += estimate(f.read())
+            seen.add(p)
+        except OSError:
+            pass
+    return total, len(seen)
 
 def main():
     a = sys.argv[1:]

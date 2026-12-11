@@ -88,8 +88,16 @@ def add(mem, file=None):
         db = load(file)
         mem['content_hash'] = hash_of(mem['namespace'], mem['type_tag'], mem['summary'])
         mem['id'] = 'mem_' + mem['content_hash'][:10]
+        mem['fingerprint'] = fingerprint_of(mem['type_tag'], mem['summary'])
         if any(m['id'] == mem['id'] for m in db['memories']):
             return {'outcome': 'skipped', 'code': 'D5', 'reason': 'exact duplicate in this namespace', 'id': mem['id']}
+        visible = set(cfg.read_chain(mem['namespace'])) - {mem['namespace']}   # NEW: D5c
+        twin = next((m for m in db['memories'] if m['namespace'] in visible and m['status'] != 'superseded'
+                     and m['type_tag'] == mem['type_tag']
+                     and (m.get('fingerprint') or fingerprint_of(m['type_tag'], m['summary'])) == mem['fingerprint']), None)
+        if twin:
+            return {'outcome': 'skipped', 'code': 'D5c', 'id': twin['id'],
+                    'reason': f"already stored in {twin['namespace']} as {twin['id']}"}
         near = next((m for m in db['memories'] if m['namespace'] == mem['namespace'] and m['type_tag'] == mem['type_tag']
                      and m['status'] != 'superseded' and cosine(m['vec'], mem['vec']) >= cfg.NEAR_DUP_COSINE), None)
         if near:
@@ -117,6 +125,10 @@ def set_status(id_, status, file=None):
         return True
 
     return with_lock(file, do)
+
+def fingerprint_of(type_tag, text):
+    norm = ' '.join((text or '').lower().split())
+    return hashlib.sha1(f'{type_tag}|{norm}'.encode('utf8')).hexdigest()
 
 
 def list_(file=None):

@@ -7,6 +7,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import token_report
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -145,6 +146,17 @@ class ReportTests(unittest.TestCase):
                                 capture_output=True, text=True)
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(Path(ledger.path()).read_bytes(), before)
+
+    def test_feature_token_report_is_read_only_and_per_agent(self):
+        retrieve(prompt='travel buffer', feature=2, namespace=self.namespace, agent='ba-agent')
+        before = Path(ledger.path()).read_bytes()
+        path = token_report.write(2, 'final')
+        text = path.read_text(encoding='utf-8')
+        self.assertEqual(path.name, 'feature-2-token-report.md')
+        self.assertIn('ba-agent', text)
+        self.assertIn('not provider usage', text)
+        self.assertEqual(Path(ledger.path()).read_bytes(), before)
+        self.assertFalse((self.root / 'memory-audit-report.md').exists())
 
 
 if __name__ == '__main__':

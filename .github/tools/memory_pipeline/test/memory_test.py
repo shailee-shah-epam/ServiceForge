@@ -338,6 +338,38 @@ class MemoryTests(unittest.TestCase):
         self.assertEqual(repeated.stdout, '')
         os.unlink(os.path.join(tempfile.gettempdir(), f'sf-memory-{session}.json'))
 
+    def test_22_ma_d2_cross_namespace_duplicates_collapse(self):
+        """[MA-D2] read path: identical content in the branch and in main is injected once; reason and avoided tokens are logged"""
+        fresh()
+        ingest([cand(title='Buffer decision')], namespace=BRANCH)   # branch first: legacy order, so write-time D5c doesn't apply
+        ingest([cand(title='Buffer decision')], namespace=MAIN)
+        self.assertEqual(len(store.list_()), 2)
+        r = retrieve(prompt='what is the travel buffer for booked jobs and technicians', namespace=BRANCH)
+        self.assertEqual([i['title'] for i in r['items']].count('Buffer decision'), 1)
+        self.assertEqual(r['items'][0]['namespace'], MAIN)
+        dup = [d for d in r['dropped'] if d.get('reason', '').startswith('duplicate of')]
+        self.assertEqual(len(dup), 1)
+        self.assertGreater(dup[0]['tokens_avoided'], 0)
+
+    def test_23_ma_d2_write_skips_content_already_in_main(self):
+        """[MA-D2] write path: content already stored in main is not stored again in a branch namespace (D5c)"""
+        fresh()
+        ingest([cand()], namespace=MAIN)
+        out = ingest([cand()], namespace=BRANCH)
+        self.assertEqual((out[0]['outcome'], out[0]['code']), ('skipped', 'D5c'))
+        self.assertEqual(len(store.list_()), 1)
+
+    def test_24_ma_d2_consolidate_supersedes_branch_copy(self):
+        """[MA-D2] consolidate: branch copies of content main already holds are superseded, idempotently"""
+        fresh()
+        ingest([cand()], namespace=BRANCH)
+        ingest([cand()], namespace=MAIN)
+        from consolidate import apply
+        self.assertEqual(len(apply(cfg.STORE_PATH)), 1)
+        states = {m['namespace']: m['status'] for m in store.list_()}
+        self.assertEqual((states[BRANCH], states[MAIN]), ('superseded', 'active'))
+        self.assertEqual(apply(cfg.STORE_PATH), [])
+
 
 if __name__ == '__main__':
     unittest.main()

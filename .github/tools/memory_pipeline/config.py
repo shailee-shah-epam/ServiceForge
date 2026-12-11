@@ -56,6 +56,7 @@ STATUS_FACTOR = {'active': 1.0, 'resolved': 0.8, 'superseded': 0}    # §6
 NEAR_DUP_COSINE = 0.93                                               # §4 D5b
 CHARS_PER_TOKEN = 3.5                                                # §7 conservative: real English is ~4 chars/token, so we over-count
 EMBEDDER = 'hash-ngram-64-v1'
+CROSS_NS_DUP_COSINE = float(os.environ.get('MEMORY_CROSS_NS_DUP_COSINE', NEAR_DUP_COSINE))  # read-time twin threshold
 
 
 # §3 Memory classes. type_tag (what the item is) -> memory_class (how the pipeline treats it).
