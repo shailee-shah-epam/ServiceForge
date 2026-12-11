@@ -22,7 +22,7 @@ Pipeline 2 refuses to start until Pipeline 1 passes `python3 tools/check.py prer
 | What | Where |
 |---|---|
 | Playbooks (read first) | `reverse-engineering-modernization/reverse-engineering-orchestration.md`, `reverse-engineering-modernization/modernization-orchestration.md` |
-| Role agents for these pipelines | `,github/agents/reverse-engineering-modernization/<name>.agent.md` |
+| Role agents for these pipelines | `.github/agents/reverse-engineering-modernization/<name>.agent.md` |
 | Skills the role agents load | `.github/skills/<name>/SKILL.md` |
 | Deterministic scripts | `reverse-engineering-modernization/tools/*.py` |
 | Generated documents, gates, status, config | `reverse-engineering-modernization/` (`reverse-engineering/`, `modernization/`, `guardrails/`, `status.md`, `config.json`, `pipeline.json`) |
