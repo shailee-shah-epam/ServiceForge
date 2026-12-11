@@ -1,0 +1,191 @@
+{
+ "root": "C:\\Users\\ShaileeShah\\OneDrive - EPAM\\AI Native\\ServiceForge",
+ "files": [
+  {
+   "path": "backend/pom.xml",
+   "language": "XML",
+   "kind": "config/build",
+   "lines": 49
+  },
+  {
+   "path": "backend/src/main/java/com/serviceforge/ServiceForgeApplication.java",
+   "language": "Java",
+   "kind": "source",
+   "lines": 28
+  },
+  {
+   "path": "backend/src/main/java/com/serviceforge/controller/JobController.java",
+   "language": "Java",
+   "kind": "source",
+   "lines": 40
+  },
+  {
+   "path": "backend/src/main/java/com/serviceforge/controller/TechnicianController.java",
+   "language": "Java",
+   "kind": "source",
+   "lines": 46
+  },
+  {
+   "path": "backend/src/main/java/com/serviceforge/data/MockDataStore.java",
+   "language": "Java",
+   "kind": "source",
+   "lines": 75
+  },
+  {
+   "path": "backend/src/main/java/com/serviceforge/dto/ApiError.java",
+   "language": "Java",
+   "kind": "source",
+   "lines": 15
+  },
+  {
+   "path": "backend/src/main/java/com/serviceforge/dto/BookJobRequest.java",
+   "language": "Java",
+   "kind": "source",
+   "lines": 54
+  },
+  {
+   "path": "backend/src/main/java/com/serviceforge/model/Job.java",
+   "language": "Java",
+   "kind": "source",
+   "lines": 52
+  },
+  {
+   "path": "backend/src/main/java/com/serviceforge/model/JobStatus.java",
+   "language": "Java",
+   "kind": "source",
+   "lines": 8
+  },
+  {
+   "path": "backend/src/main/java/com/serviceforge/model/Technician.java",
+   "language": "Java",
+   "kind": "source",
+   "lines": 35
+  },
+  {
+   "path": "backend/src/main/java/com/serviceforge/service/TechnicianAvailabilityService.java",
+   "language": "Java",
+   "kind": "source",
+   "lines": 79
+  },
+  {
+   "path": "backend/src/main/resources/application.properties",
+   "language": "Properties",
+   "kind": "config/build",
+   "lines": 6
+  },
+  {
+   "path": "backend/src/test/java/com/serviceforge/service/TechnicianAvailabilityServiceTest.java",
+   "language": "Java",
+   "kind": "test",
+   "lines": 61
+  },
+  {
+   "path": "frontend/angular.json",
+   "language": "JSON",
+   "kind": "config/build",
+   "lines": 54
+  },
+  {
+   "path": "frontend/package.json",
+   "language": "JSON",
+   "kind": "config/build",
+   "lines": 29
+  },
+  {
+   "path": "frontend/tsconfig.app.json",
+   "language": "JSON",
+   "kind": "config/build",
+   "lines": 10
+  },
+  {
+   "path": "frontend/tsconfig.json",
+   "language": "JSON",
+   "kind": "config/build",
+   "lines": 26
+  },
+  {
+   "path": "frontend/src/index.html",
+   "language": "HTML",
+   "kind": "source",
+   "lines": 13
+  },
+  {
+   "path": "frontend/src/main.ts",
+   "language": "TypeScript",
+   "kind": "source",
+   "lines": 6
+  },
+  {
+   "path": "frontend/src/styles.css",
+   "language": "CSS",
+   "kind": "source",
+   "lines": 48
+  },
+  {
+   "path": "frontend/src/app/app.component.css",
+   "language": "CSS",
+   "kind": "source",
+   "lines": 4
+  },
+  {
+   "path": "frontend/src/app/app.component.html",
+   "language": "HTML",
+   "kind": "source",
+   "lines": 6
+  },
+  {
+   "path": "frontend/src/app/app.component.ts",
+   "language": "TypeScript",
+   "kind": "source",
+   "lines": 11
+  },
+  {
+   "path": "frontend/src/app/app.module.ts",
+   "language": "TypeScript",
+   "kind": "source",
+   "lines": 23
+  },
+  {
+   "path": "frontend/src/app/models/job.model.ts",
+   "language": "TypeScript",
+   "kind": "source",
+   "lines": 18
+  },
+  {
+   "path": "frontend/src/app/models/technician.model.ts",
+   "language": "TypeScript",
+   "kind": "source",
+   "lines": 6
+  },
+  {
+   "path": "frontend/src/app/services/technician.service.ts",
+   "language": "TypeScript",
+   "kind": "source",
+   "lines": 27
+  },
+  {
+   "path": "frontend/src/app/technician-calendar/technician-calendar.component.css",
+   "language": "CSS",
+   "kind": "source",
+   "lines": 21
+  },
+  {
+   "path": "frontend/src/app/technician-calendar/technician-calendar.component.html",
+   "language": "HTML",
+   "kind": "source",
+   "lines": 46
+  },
+  {
+   "path": "frontend/src/app/technician-calendar/technician-calendar.component.ts",
+   "language": "TypeScript",
+   "kind": "source",
+   "lines": 76
+  },
+  {
+   "path": "frontend/src/environments/environment.ts",
+   "language": "TypeScript",
+   "kind": "source",
+   "lines": 5
+  }
+ ]
+}

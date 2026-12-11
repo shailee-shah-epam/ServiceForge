@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "hooks": {},
+  "budget": {
+    "mode": "ask",
+    "warn_ratio": 0.8,
+    "session": { "tool_calls": 300, "shell_calls": 150, "write_calls": 150, "estimated_result_tokens": 200000 },
+    "per_call": { "write_bytes": 60000, "result_tokens": 15000 },
+    "max_denials_before_ask": 3
+  },
+  "sanitize": { "pii_in_writes": "ask", "result_action": "warn" },
+  "injection": {
+    "taint_on_detect": true,
+    "result_action": "warn",
+    "trusted_paths": [".github/", "AGENTS.md", "CLAUDE.md", "pipeline/orchestration.md"]
+  },
+  "scope": {
+    "protected_always": [
+      "pipeline/approvals/*",
+      "pipeline/state/orchestration-progress.json",
+      "pipeline/state/active-agent.json",
+      ".git/*", "*/.git/*"
+    ],
+    "protected_config": [
+      ".github/hooks/*", ".github/agents/*", ".github/skills/*", ".github/tools/*",
+      ".github/copilot-instructions.md", ".github/CODEOWNERS", ".github/workflows/*",
+      "AGENTS.md", "CLAUDE.md", "pipeline/orchestration.md",
+      ".vscode/settings.json", ".vscode/mcp.json", ".mcp.json"
+    ],
+    "agents": {
+      "ba-agent":              { "write": ["pipeline/features/*", "pipeline/requirements/*"] },
+      "architect-agent":       { "write": ["pipeline/adr/*", "pipeline/decisions/*"], "deny_write": ["pipeline/adr/*-design-review.md"] },
+      "design-reviewer-agent": { "write": ["pipeline/adr/*-design-review.md"] },
+      "planner-agent":         { "write": ["pipeline/plans/*"] },
+      "developer-agent":       { "write": ["backend/src/main/*", "frontend/src/*", "pipeline/features/*", "pipeline/decisions/*"],
+                                 "deny_write": ["backend/src/test/*", "frontend/src/*.spec.ts"] },
+      "tester-agent":          { "write": ["backend/src/test/*", "frontend/src/*.spec.ts", "frontend/e2e/*", "pipeline/verification/*"] },
+      "review-agent":          { "write": ["pipeline/reviews/*"] },
+      "bugfix-agent":          { "write": ["backend/src/*", "frontend/src/*", "pipeline/bugs_finding/*", ".github/rules/*"] },
+      "pr-generator-agent":    { "write": ["pipeline/pr/*"] }
+    }
+  }
+}

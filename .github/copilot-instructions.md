@@ -4,18 +4,26 @@ Read `AGENTS.md` at the repo root first — it is the tool-agnostic entry point 
 
 ## The pipeline
 
-Any "develop this feature: `<intent>`" request must go through the three-step pipeline in `pipeline/orchestration.md` (BA → Developer → Tester). Do not jump straight to writing code for a new feature.
+Any "develop this feature: `<intent>`" request must go through the three-step pipeline in `pipeline/orchestration.md` 
 
-## Role definitions
+## Reverse engineering and modernization pipelines (Java 17 + Angular → Java 21 + React)
 
-The BA, Developer, and Tester roles are defined in full under `.claude/agents/*.md`. They were written in Claude Code's subagent format (a small YAML header, then the role body) but the content is plain markdown — read and follow them the same way you'd follow any instruction file. Reusable slash-command versions of the same three roles are in `.github/prompts/` if you'd rather invoke them that way.
+Two **standing instructions**, separate from "develop this feature". They have their own playbooks and gates, and they never route through `pipeline/orchestration.md`.
 
-## Skills
+| When someone says | Follow |
+|---|---|
+| "reverse engineer this repo", "run E1", "document the as-is system" | `reverse-engineering-modernization/reverse-engineering-orchestration.md` |
+| "modernize / design the target", "run E2" (mode **design**) | `reverse-engineering-modernization/modernization-orchestration.md` |
+| "migrate to Java 21 + React", "run E3" (mode **execute**) | `reverse-engineering-modernization/modernization-orchestration.md` |
 
-Load `.claude/skills/build-code-skill/SKILL.md` before writing backend or frontend code — it has the package layout, DI style, REST conventions, and Angular conventions this repo expects. `.claude/skills/spec-generation-skill/SKILL.md` and `.claude/skills/migration-safety-skill/SKILL.md` apply to the BA role and to data-model changes respectively.
+Pipeline 2 refuses to start until Pipeline 1 passes `python3 tools/check.py prereq`. "Develop this feature" requests are unaffected.
 
-## Conventions to always respect
-
-- No real database — mock/in-memory data only (`MockDataStore` on the backend).
-- Constructor injection only on the backend; no HTTP calls inside Angular components, always through a service.
-- Every feature has exactly one spec file under `pipeline/features/`, never merged with another feature's spec.
+### Where things live
+| What | Where |
+|---|---|
+| Playbooks (read first) | `reverse-engineering-modernization/reverse-engineering-orchestration.md`, `reverse-engineering-modernization/modernization-orchestration.md` |
+| Role agents for these pipelines | `.github/agents/reverse-engineering-modernization/<name>.agent.md` |
+| Skills the role agents load | `.github/skills/<name>/SKILL.md` |
+| Deterministic scripts | `reverse-engineering-modernization/tools/*.py` |
+| Generated documents, gates, status, config | `reverse-engineering-modernization/` (`reverse-engineering/`, `modernization/`, `guardrails/`, `status.md`, `config.json`, `pipeline.json`) |
+| Migrated code (execute mode only) | `target_root`, a separate git worktree outside this repo |
