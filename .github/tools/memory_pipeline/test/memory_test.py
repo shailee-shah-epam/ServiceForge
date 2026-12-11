@@ -233,7 +233,7 @@ class MemoryTests(unittest.TestCase):
         """[MA-W1] hook: post-turn Stop hook is non-blocking (returns in <300ms, exit 0) even with garbage input"""
         t0 = time.time()
         hook = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'hooks', 'post_turn_hook.py')
-        r = subprocess.run([sys.executable, hook], input='not json', text=True, env={**os.environ, 'CLAUDE_PROJECT_DIR': tmp})
+        r = subprocess.run([sys.executable, hook], input='not json', text=True, env={**os.environ, 'PROJECT_DIR': tmp})
         self.assertEqual(r.returncode, 0)
         self.assertLess((time.time() - t0) * 1000, 300, f'took {(time.time() - t0) * 1000}ms')
 

@@ -278,6 +278,9 @@ class OrchestrationProgressTests(unittest.TestCase):
         report = (memory / "memory-usage-report.md").read_text(encoding="utf-8")
         self.assertIn("Full readable store", report)
         self.assertIn("not confirmed agent consumption", report)
+        token = memory / "feature-9-token-report.md"
+        self.assertTrue(token.exists())
+        self.assertIn("ba-agent", token.read_text(encoding="utf-8"))
 
     def test_cli_finish_records_extra_artifact_paths(self):
         files = self.standard_files()

@@ -7,7 +7,6 @@ import subprocess
 import sys
 import tempfile
 import unittest
-import token_report
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -15,6 +14,7 @@ import config as cfg
 import lifecycle
 import ledger
 import store
+import token_report
 from read_path import retrieve, render, line
 from write_path import ingest
 

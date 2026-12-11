@@ -3,7 +3,7 @@ import os
 import subprocess
 from pathlib import Path
 
-ROOT = Path(os.environ.get('CLAUDE_PROJECT_DIR') or Path(__file__).resolve().parents[3])
+ROOT = Path(os.environ.get('PROJECT_DIR') or Path(__file__).resolve().parents[3])
 
 
 def git_branch():

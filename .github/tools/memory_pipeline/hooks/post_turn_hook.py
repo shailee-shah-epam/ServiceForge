@@ -23,9 +23,9 @@ try:
         args += ['--transcript', input_['transcript_path']]
     env = dict(os.environ)
     if os.environ.get('SF_MEMORY_REPO_ONLY'):
-        env.pop('CLAUDE_PROJECT_DIR', None)
+        env.pop('PROJECT_DIR', None)
     else:
-        env['CLAUDE_PROJECT_DIR'] = input_.get('cwd') or os.environ.get('CLAUDE_PROJECT_DIR') or os.getcwd()
+        env['PROJECT_DIR'] = input_.get('cwd') or os.environ.get('PROJECT_DIR') or os.getcwd()
     kwargs = {}
     if os.name == 'nt':
         kwargs['creationflags'] = subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP

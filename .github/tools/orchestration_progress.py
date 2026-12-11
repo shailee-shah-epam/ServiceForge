@@ -25,6 +25,7 @@ VERDICTS = (
 
 PHASE_AGENTS = ("ba-agent", "architect-agent", "design-reviewer-agent", "planner-agent",
                 "developer-agent", "tester-agent", "review-agent", "pr-generator-agent")
+MEMORY_TIMEOUT = {"complete": 300}
 
 class Tracker:
     def __init__(self, root=ROOT):
@@ -37,22 +38,33 @@ class Tracker:
                 path.unlink(missing_ok=True)
             else:
                 path.write_text(json.dumps({"agent": agent, "epoch": time.time()}), encoding="utf-8")
-    
+
+    def _memory_failed(self, action, feature_id, number, detail):
+        message = f"Memory {action} unavailable: {detail}"
+        print(message, file=sys.stderr)
+        try:
+            log = self.root / "pipeline/memory/lifecycle-failures.log"
+            log.parent.mkdir(parents=True, exist_ok=True)
+            with log.open("a", encoding="utf-8") as handle:
+                handle.write(f"{datetime.now(timezone.utc).isoformat()} feature={feature_id} phase={number}{message}\n")
+        except OSError:
+            pass
 
     def _memory(self, action, feature_id, number, query=""):
         script = ROOT / ".github/tools/memory_pipeline/lifecycle.py"
-        env = dict(os.environ, CLAUDE_PROJECT_DIR=str(self.root))
+        env = dict(os.environ, PROJECT_DIR=str(self.root))
         try:
             result = subprocess.run(
                 [sys.executable, str(script), action, str(feature_id), str(number), query],
-                cwd=self.root, env=env, capture_output=True, text=True, encoding="utf-8", timeout=30,
+                cwd=self.root, env=env, capture_output=True, text=True, encoding="utf-8",
+                timeout=MEMORY_TIMEOUT.get(action, 30),
             )
             if result.returncode:
-                print(f"Memory {action} unavailable: {result.stderr.strip()}", file=sys.stderr)
+                self._memory_failed(action, feature_id, number, " ".join(result.stderr.split())[:500])
                 return ""
             return result.stdout.strip()
         except (OSError, subprocess.SubprocessError) as error:
-            print(f"Memory {action} unavailable: {error}", file=sys.stderr)
+            self._memory_failed(action, feature_id, number, type(error).__name__)
             return ""
 
     def _load(self):

@@ -12,7 +12,7 @@ if os.path.exists(file):
 s.setdefault('hooks', {})
 want = {'Stop': '.github/tools/memory_pipeline/hooks/post_turn_hook.py', 'UserPromptSubmit': '.github/tools/memory_pipeline/hooks/jit_inject_hook.py'}
 for ev, script in want.items():
-    cmd = f'python "$CLAUDE_PROJECT_DIR/{script}"'
+    cmd = f'python "$PROJECT_DIR/{script}"'
     s['hooks'].setdefault(ev, [])
     if script not in json.dumps(s['hooks'][ev]):
         s['hooks'][ev].append({'hooks': [{'type': 'command', 'command': cmd}]})

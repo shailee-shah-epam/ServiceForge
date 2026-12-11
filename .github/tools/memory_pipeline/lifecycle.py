@@ -90,7 +90,7 @@ def report():
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument('action', choices=('start', 'finish', 'complete', 'report'))
+    parser.add_argument('action', choices=('start', 'finish', 'complete', 'report', 'usage'))
     parser.add_argument('feature', type=int, nargs='?')
     parser.add_argument('phase', type=int, choices=range(1, 9), nargs='?')
     parser.add_argument('context', nargs='?', default='')
@@ -125,7 +125,7 @@ def main():
                                       'input_tokens': args.input_tokens, 'output_tokens': args.output_tokens,
                                       'usage_source': args.source})
     report()
-    if args.action in ('finish', 'complete', 'usage'):
+    if args.action in ('start', 'finish', 'complete', 'usage'):
         try:
             token_report.write(args.feature, 'final' if args.action == 'complete' else 'in progress')
         except Exception as error:                   # never block the pipeline, never write to stdout (the block is parsed from it)
