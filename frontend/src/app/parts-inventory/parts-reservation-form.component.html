@@ -1,0 +1,40 @@
+<div class="form-card">
+  <h4>Reserve parts for a job</h4>
+  <p class="error" *ngIf="loadError">{{ loadError }}</p>
+
+  <label>
+    Technician
+    <select name="technician" [ngModel]="selectedTechnicianId" (ngModelChange)="onTechnicianChange($event)">
+      <option *ngFor="let tech of technicians" [ngValue]="tech.id">{{ tech.name }} ({{ tech.region }})</option>
+    </select>
+  </label>
+
+  <p *ngIf="selectedTechnicianId !== null && scheduledJobs.length === 0">No scheduled jobs</p>
+
+  <label *ngIf="scheduledJobs.length > 0">
+    Job
+    <select name="job" [ngModel]="selectedJobId" (ngModelChange)="selectedJobId = $event">
+      <option *ngFor="let job of scheduledJobs" [ngValue]="job.id">Job {{ job.id }}: {{ job.customerName }}</option>
+    </select>
+  </label>
+
+  <div class="job-details" *ngIf="selectedJob as job">
+    <p>Job ID: {{ job.id }}</p>
+    <p>Customer: {{ job.customerName }}</p>
+    <p>Start: {{ job.startTime }}</p>
+    <p>End: {{ job.endTime }}</p>
+  </div>
+
+  <label>
+    Quantity
+    <input type="number" name="quantity" [(ngModel)]="quantity">
+  </label>
+  <p class="error" *ngIf="quantityMessage">{{ quantityMessage }}</p>
+
+  <button type="button" (click)="submit()" [disabled]="!canSubmit">
+    {{ inFlight ? 'Reserving...' : 'Reserve parts' }}
+  </button>
+
+  <p class="confirmation" *ngIf="confirmation">{{ confirmation }}</p>
+  <p class="error" *ngIf="errorMessage">{{ errorMessage }}</p>
+</div>

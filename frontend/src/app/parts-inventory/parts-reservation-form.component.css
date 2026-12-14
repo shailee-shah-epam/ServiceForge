@@ -1,0 +1,23 @@
+.form-card {
+  margin-top: 12px;
+  padding: 12px;
+  border: 1px solid #ddd;
+  border-radius: 6px;
+}
+
+label {
+  display: block;
+  margin-bottom: 8px;
+}
+
+.job-details p {
+  margin: 4px 0;
+}
+
+.error {
+  color: #b00020;
+}
+
+.confirmation {
+  color: #1b5e20;
+}

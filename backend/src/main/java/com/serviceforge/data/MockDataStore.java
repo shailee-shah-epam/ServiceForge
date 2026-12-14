@@ -1,18 +1,24 @@
 package com.serviceforge.data;
 
-import com.serviceforge.model.Job;
-import com.serviceforge.model.JobStatus;
-import com.serviceforge.model.Technician;
-import jakarta.annotation.PostConstruct;
-import org.springframework.stereotype.Component;
-
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.function.Supplier;
 import java.util.stream.Collectors;
+
+import org.springframework.stereotype.Component;
+
+import com.serviceforge.model.Job;
+import com.serviceforge.model.JobStatus;
+import com.serviceforge.model.Part;
+import com.serviceforge.model.PartReservation;
+import com.serviceforge.model.Technician;
+
+import jakarta.annotation.PostConstruct;
 
 /**
  * In-memory mock data store. There is no real database in this repo (see AGENTS.md) —
@@ -22,7 +28,10 @@ import java.util.stream.Collectors;
 public class MockDataStore {
 
     private final List<Technician> technicians = new ArrayList<>();
-    private final List<Job> jobs = new ArrayList<>();
+    private final List<Job> jobs = new CopyOnWriteArrayList<>();
+    private final List<Part> parts = new CopyOnWriteArrayList<>();
+    private final List<PartReservation> reservations = new CopyOnWriteArrayList<>();
+    private final Object stockLock = new Object();
     private final AtomicLong jobIdSequence = new AtomicLong(1);
 
     @PostConstruct
@@ -43,6 +52,10 @@ public class MockDataStore {
         jobs.add(new Job(nextJobId(), 2L, "Globex", LocalDateTime.now().withHour(10).withMinute(0).withSecond(0).withNano(0),
                 LocalDateTime.now().withHour(12).withMinute(0).withSecond(0).withNano(0),
                 JobStatus.SCHEDULED));
+
+        addPart(new Part(1L, "Brake Pad Set", "SF-BRK-001", 10));
+        addPart(new Part(2L, "Oil Filter", "SF-OIL-002", 5));
+        addPart(new Part(3L, "Spark Plug", "SF-SPK-003", 20));
     }
 
     public List<Technician> getAllTechnicians() {
@@ -66,6 +79,38 @@ public class MockDataStore {
     public Job save(Job job) {
         jobs.add(job);
         return job;
+    }
+
+    public Optional<Job> findJob(Long id) {
+        return jobs.stream().filter(j -> j.getId().equals(id)).findFirst();
+    }
+
+    public List<Part> getAllParts() {
+        return Collections.unmodifiableList(parts);
+    }
+
+    public Optional<Part> findPart(Long id) {
+        return parts.stream().filter(p -> p.getId().equals(id)).findFirst();
+    }
+
+    public void addPart(Part part) {
+        parts.add(part);
+    }
+
+    public Optional<PartReservation> findReservation(Long jobId, Long partId) {
+        return reservations.stream()
+                .filter(r -> r.getJobId().equals(jobId) && r.getPartId().equals(partId))
+                .findFirst();
+    }
+
+    public void addReservation(PartReservation reservation) {
+        reservations.add(reservation);
+    }
+
+    public <T> T inStockLock(Supplier<T> action) {
+        synchronized (stockLock) {
+            return action.get();
+        }
     }
 
     public Long nextJobId() {

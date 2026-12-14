@@ -1,0 +1,33 @@
+<div class="card">
+  <h2>Parts Inventory</h2>
+
+  <label>
+    Search parts
+    <input type="text" name="partSearch" [ngModel]="searchText" (ngModelChange)="onSearchChange($event)">
+  </label>
+
+  <p *ngIf="loadingParts">Loading parts...</p>
+  <p class="error" *ngIf="listError">{{ listError }}</p>
+
+  <ul class="part-list" *ngIf="!loadingParts && parts.length > 0">
+    <li *ngFor="let part of parts">
+      <button type="button" (click)="selectPart(part)"
+              [style.fontWeight]="part.id === selectedPartId ? 'bold' : 'normal'">
+        {{ part.name }}
+      </button>
+      SKU {{ part.sku }}, available {{ part.quantityAvailable }}
+    </li>
+  </ul>
+  <p *ngIf="!loadingParts && !listError && parts.length === 0">No parts match this search.</p>
+
+  <p *ngIf="loadingStock">Loading stock...</p>
+  <p class="error" *ngIf="stockError">{{ stockError }}</p>
+
+  <div *ngIf="stock as currentStock">
+    <h3>{{ selectedPartName }}</h3>
+    <p>Available: {{ currentStock.quantityAvailable }}</p>
+    <p>Reserved: {{ currentStock.quantityReserved }}</p>
+    <app-parts-reservation-form [part]="currentStock" [partName]="selectedPartName"
+                                (reserved)="onReserved()"></app-parts-reservation-form>
+  </div>
+</div>
