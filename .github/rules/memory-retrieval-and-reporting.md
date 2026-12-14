@@ -1,0 +1,8 @@
+# Rule: task-scoped memory and truthful reporting
+
+- Gate memory on the actual current task before feature metadata, recency, or importance affects ranking. Empty and zero-match tasks inject nothing; never fall back to injecting the whole store.
+- Estimate complete rendered context, including wrappers and provenance. Label character estimates as estimates, never model-tokenizer counts, provider consumption, or billed savings. Compare only baselines produced by the same rendering and accounting method.
+- Keep memory IDs in both the ledger and usage report for traceability. Display IDs directly for retrieved, skipped, written, and updated memories; retain outcomes and skip reasons without replacing IDs with readable snapshots.
+- Generate exactly one canonical memory audit after a successfully persisted publication, not a READY draft or an unsaved transition. Usage is a separate report. Consolidate legacy evidence before removing duplicate audit artifacts.
+- Standalone report regeneration must not change pipeline progress, approvals, or claims of feature completion. Test these contracts whenever memory tooling or completion integration changes.
+- Treat the usage ledger as append-only user history. Report refreshes must preserve its bytes and events, including filtered test/demo sources. Recovery must merge structured records with current events without dropping uncommitted data; never replace history with probe output. Debugging totals do not establish meaningful savings, and legacy summary-only baselines are not comparable to rendered-block estimates.

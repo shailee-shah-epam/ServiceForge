@@ -1,0 +1,12 @@
+.part-list {
+  list-style: none;
+  padding: 0;
+}
+
+.part-list li {
+  margin: 6px 0;
+}
+
+.error {
+  color: #b00020;
+}
