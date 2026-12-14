@@ -393,6 +393,7 @@ class Tracker:
             raise ValueError("Rework requires CHANGES-REQUIRED or verification FAIL")
         self._save(state)
 
+
     def reopen(self, feature_id, number, gate):
         state = self._load()
         item = self._feature(state, feature_id)

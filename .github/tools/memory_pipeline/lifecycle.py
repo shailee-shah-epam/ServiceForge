@@ -82,7 +82,7 @@ def report():
                          '; '.join(cell(f"{item.get('id') or '-'}: {item.get('outcome')} ({item.get('reason') or item.get('code') or '-'})")
                                    for item in event.get('items', [])))
         elif event.get('kind') == 'update':
-            lines.append(f"- {event.get('ts')}: {cell(event.get('id') or '-')} {event.get('from')} -> {event.get('to')}")
+            lines.append(f"- {event.get('ts')}: {cell(event.get('id') or '-')}{event.get('from')} -> {event.get('to')}")
     path = Path(cfg.STORE_PATH).parent / 'memory-usage-report.md'
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text('\n'.join(lines).rstrip() + '\n', encoding='utf-8')
@@ -94,14 +94,14 @@ def main():
     parser.add_argument('feature', type=int, nargs='?')
     parser.add_argument('phase', type=int, choices=range(1, 9), nargs='?')
     parser.add_argument('context', nargs='?', default='')
-    parser.add_argument('action', choices=('start', 'finish', 'complete', 'report', 'usage'))   # + 'usage'
     parser.add_argument('--input-tokens', type=int)
     parser.add_argument('--output-tokens', type=int)
     parser.add_argument('--source', default='manual')
     args = parser.parse_args()
+    disabled = cfg.memory_disabled()
     if args.action != 'report' and (args.feature is None or args.phase is None):
         parser.error('feature and phase are required for lifecycle transitions')
-    
+
     if args.action == 'complete' and args.phase != 8:
         parser.error('completion is only valid after Phase 8 publication')
     if args.action == 'complete':
@@ -112,26 +112,40 @@ def main():
                 raise ValueError('publication is not saved')
         except (OSError, ValueError, KeyError, IndexError, TypeError) as error:
             parser.error(f'completion requires saved publication state: {error}')
+    if disabled and args.action in ('start', 'finish', 'complete'):
+        print(f'Memory {args.action}: retrieval and indexing skipped (SF_MEMORY_DISABLED); reports still generated', file=sys.stderr)
+    if args.action in ('start', 'finish', 'complete'):
+        ledger.append('phase_mark', {'agent': AGENTS[args.phase - 1], 'feature': args.feature, 'phase': args.phase,
+                                     'action': args.action, 'memory_mode': cfg.memory_mode()})
     if args.action == 'start':
-        if not store.list_():
-            ingest(extract.all_repo_candidates())
-        result = retrieve(prompt=args.context, feature=args.feature, agent=AGENTS[args.phase - 1])
-        if result['injection']:
-            print(result['injection'])
+        if not disabled:
+            if not store.list_():
+                ingest(extract.all_repo_candidates())
+            result = retrieve(prompt=args.context, feature=args.feature, agent=AGENTS[args.phase - 1])
+            if result['injection']:
+                print(result['injection'])
     elif args.action in ('finish', 'complete'):
-        ingest(extract.all_repo_candidates())
+        if not disabled:
+            ingest(extract.all_repo_candidates())
     elif args.action == 'usage':
         ledger.append('agent_usage', {'agent': AGENTS[args.phase - 1], 'feature': args.feature, 'phase': args.phase,
                                       'input_tokens': args.input_tokens, 'output_tokens': args.output_tokens,
-                                      'usage_source': args.source})
+                                      'usage_source': args.source, 'memory_mode': cfg.memory_mode()})
     report()
     if args.action in ('start', 'finish', 'complete', 'usage'):
         try:
             token_report.write(args.feature, 'final' if args.action == 'complete' else 'in progress')
         except Exception as error:                   # never block the pipeline, never write to stdout (the block is parsed from it)
             print(f'Token report unavailable: {error}', file=sys.stderr)
+        try:
+            import token_compare
+            token_compare.write()
+        except Exception as error:
+            print(f'Token comparison unavailable: {error}', file=sys.stderr)
     if args.action == 'complete':
-        result = subprocess.run([sys.executable, str(Path(__file__).parent / 'validate/audit.py')])
+        # The audit validates the tooling, so it must run with memory enabled even if this run was disabled.
+        env = {key: value for key, value in os.environ.items() if key != 'SF_MEMORY_DISABLED'}
+        result = subprocess.run([sys.executable, str(Path(__file__).parent / 'validate/audit.py')], env=env)
         return result.returncode
     return 0
 

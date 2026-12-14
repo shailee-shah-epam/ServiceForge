@@ -101,7 +101,8 @@ def render(feature, status, store_file=None):
     else:
         L.append('Unavailable. The pipeline cannot see model usage. If the host exposes it, record it with '
                  '`lifecycle.py usage FEATURE PHASE --input-tokens N --output-tokens M --source provider`.')
-    return '\n'.join(L).rstrip() + '\n'
+    L += mode_section(feature, store_file)
+    return '\n'.join(L).rstrip() + '\n'             
 
 
 def write(feature, status='in progress', store_file=None):
@@ -114,6 +115,29 @@ def write(feature, status='in progress', store_file=None):
     finally:
         tmp.unlink(missing_ok=True)
     return path
+
+def run_modes(feature, store_file=None):
+    modes = {}
+    for e in ledger.read(store_file):
+        if e.get('source', 'live') == 'live' and e.get('feature') == feature and e.get('kind') == 'phase_mark':
+            modes.setdefault(e.get('memory_mode') or 'enabled', set()).add(e.get('phase'))
+    return modes
+
+
+def mode_section(feature, store_file=None):
+    modes = run_modes(feature, store_file)
+    L = ['', '## 6. Memory mode', '']
+    if not modes:
+        L.append('No phase marks recorded; this feature predates mode tracking.')
+    else:
+        for mode in sorted(modes):
+            L.append(f"- {mode}: phases {', '.join(str(p) for p in sorted(p for p in modes[mode] if p is not None))}")
+        if 'disabled' in modes and len(modes) == 1:
+            L.append('\nMemory was disabled: nothing was retrieved, so sections 1-4 are empty by design.')
+        elif len(modes) > 1:
+            L.append('\nThis feature mixes enabled and disabled phases; do not use it for a with/without comparison.')
+    L += ['', 'Cross-feature enabled vs disabled comparison: `token-comparison-report.md`.']
+    return L
 
 
 if __name__ == '__main__':

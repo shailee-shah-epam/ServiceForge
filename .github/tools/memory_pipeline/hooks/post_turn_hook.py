@@ -5,6 +5,9 @@ import sys
 import json
 import subprocess
 
+if os.environ.get('SF_MEMORY_DISABLED', '').strip().lower() in ('1', 'true', 'yes', 'on'):
+    sys.exit(0)   # memory disabled: don't start the write worker
+
 raw = ''
 try:
     raw = sys.stdin.read()

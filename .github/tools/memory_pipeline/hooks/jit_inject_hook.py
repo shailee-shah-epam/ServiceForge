@@ -7,6 +7,9 @@ import sys
 import json
 import tempfile
 
+if os.environ.get('SF_MEMORY_DISABLED', '').strip().lower() in ('1', 'true', 'yes', 'on'):
+    sys.exit(0)   # memory disabled: inject nothing
+
 try:
     here = os.path.dirname(os.path.abspath(__file__))
     sys.path.insert(0, os.path.join(here, '..'))

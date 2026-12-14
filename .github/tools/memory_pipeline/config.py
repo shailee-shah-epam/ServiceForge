@@ -5,6 +5,12 @@ from pathlib import Path
 
 ROOT = Path(os.environ.get('PROJECT_DIR') or Path(__file__).resolve().parents[3])
 
+def memory_disabled():
+    return os.environ.get('SF_MEMORY_DISABLED', '').strip().lower() in ('1', 'true', 'yes', 'on')
+
+
+def memory_mode():
+    return 'disabled' if memory_disabled() else 'enabled'
 
 def git_branch():
     try:
